@@ -299,7 +299,9 @@ For the full release workflow and commit conventions, see [CONTRIBUTING.md](CONT
     - Phase 1: Merge library PR → Merge Release PR → Wait for PyPI publish.
     - Phase 2: Open PR updating `custom_components/kospel/manifest.json` requirements to the published PyPI version → Merge integration PR.
     *Never* point `manifest.json` on `master` to an unreleased PyPI package, as `Validate Manifest Requirements` (`hassfest`) checks against live PyPI.
-
+13. **Frontend Custom Card Registration, Cache-Busting & WebView Compatibility**:
+    - **Register static paths & Lovelace resources in `async_setup` (not `async_setup_entry`)**: Register `/kospel_static` via `hass.http.async_register_static_paths` (`cache_headers=False`) and auto-register/update versioned URLs (`?v={version}`) in `ResourceStorageCollection` (`await resources.async_load()` then `resources.async_items()` — *not* `async_get_items`, which does not exist in HA Core). Relying solely on `add_extra_js_url()` fails in the Android Companion App because its Service Worker (`navigation-cache`) caches `index.html` without `extra_modules`.
+    - **Avoid un-transpiled top-level `?.` optional chaining & `location-changed` hacks**: Older Android System WebViews throw a top-level `SyntaxError` on `?.`, and firing synthetic `location-changed` events fights HA's native `hui-card` `customElements.whenDefined()` upgrade lifecycle.
 
 ## AI Agent Behavioral Guidelines
 
