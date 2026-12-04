@@ -34,9 +34,10 @@ The integration includes two custom Lovelace dashboard cards that are automatica
 ## 2. Architecture & Asset Serving
 
 ### Dynamic Endpoint & Resource Registration
-1. **HTTP View Endpoint**: `custom_components/kospel/frontend/__init__.py` registers a static HTTP view serving files from `custom_components/kospel/frontend/` under `/kospel_static/`.
-2. **Automatic Lovelace Resource Binding**: On integration setup, `async_register_frontend_cards()` automatically registers `/kospel_static/kospel-program-card.js` and `/kospel_static/kospel-weekday-card.js` as extra module URLs in Home Assistant frontend resources. Users do **not** need to manually configure YAML resource links.
-3. **Card Picker Integration**: Both cards register themselves in `window.customCards`:
+1. **HTTP Static Endpoint**: `custom_components/kospel/lovelace.py` (`async_setup_frontend`, invoked from domain-level `async_setup`) registers a static HTTP path serving files from `custom_components/kospel/frontend/` under `/kospel_static/` (`cache_headers=False`).
+2. **Automatic Lovelace Resource Sync & Cache-Busting**: On integration startup, `async_setup_frontend()` loads `lovelace.resources` (`await resources.async_load()`, `resources.async_items()`) and automatically creates or updates versioned module URLs (`/kospel_static/kospel-program-card.js?v=<version>` and `/kospel_static/kospel-weekday-card.js?v=<version>`). `add_extra_js_url()` is used **only** as a fallback for YAML-mode resources so `index.html` never races `app.js`'s `CustomElementRegistryPolyfill` on mobile WebViews, and `registerWhenHaReady()` guards element registration as defense-in-depth.
+3. **Shared Module**: Common translations, preset mappings (`ChPreset` / `DhwPreset`), HTML escaping, device resolution, and base styles live in `kospel-schedule-shared.js`.
+4. **Card Picker Integration**: Both cards register themselves in `window.customCards`:
    ```javascript
    window.customCards = window.customCards || [];
    if (!window.customCards.some((c) => c.type === "kospel-program-card")) {

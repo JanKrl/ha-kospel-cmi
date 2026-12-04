@@ -44,3 +44,11 @@ logs/
 
 # Cursor
 .cursor/
+
+# Frontend E2E / Local HA test harness
+tests/frontend/node_modules/
+tests/frontend/ha-config/
+tests/frontend/test-results/
+tests/frontend/playwright-report/
+tests/frontend/.ha-token
+

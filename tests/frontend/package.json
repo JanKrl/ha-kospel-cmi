@@ -1,0 +1,17 @@
+{
+  "name": "ha-kospel-cmi-frontend-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Playwright Android Companion App WebView E2E & ADB live debugging harness for ha-kospel-cmi custom cards",
+  "scripts": {
+    "ha:up": "docker compose up -d",
+    "ha:restart": "docker compose restart",
+    "ha:down": "docker compose down",
+    "bootstrap": "uv run --project ../.. python bootstrap-ha.py",
+    "test": "uv run --project ../.. python bootstrap-ha.py && playwright test",
+    "debug:android": "node debug-android-webview.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0"
+  }
+}

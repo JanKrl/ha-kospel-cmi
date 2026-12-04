@@ -50,16 +50,14 @@ The start address for a given Program `N` (where `N` is `1` to `8`) is calculate
 
 The preset IDs map to the following operational modes:
 
-**CH (CO) Presets:**
-- `0`: Antifreeze (`Ochrona przed zamarzaniem`, `pzam`) ❄️
-- `1`: Economy (`Ekonomiczny`, `eko`) 🍃
+**CH (CO) Presets (`ChPreset`):**
+- `1`: Antifreeze / Economy (`Ochrona przed zamarzaniem`, `pzam`) ❄️
 - `2`: Comfort (`Komfort`, `conf`) 🌡️
-- `3`: Comfort Plus (`Komfort+`, `confp`) 🌡️+
-- `4`: Comfort Minus (`Komfort-`, `confm`) 🌡️-
+- `3`: Comfort Minus (`Komfort-`, `confm`) 🌡️-
+- `4`: Comfort Plus (`Komfort+`, `confp`) 🌡️+
 
-**DHW (CWU) Presets:**
-- `0`: Off (`Wyłączone`) 🔌
-- `1`: Economy (`Ekonomiczny`, `eko`) 🍃
+**DHW (CWU) Presets (`DhwPreset`):**
+- `1`: Economy (`Ekonomiczny`, `pzam`/`eko`) 🍃
 - `2`: Comfort (`Komfort`, `conf`) 🌡️
 
 **Circulation Presets:**
