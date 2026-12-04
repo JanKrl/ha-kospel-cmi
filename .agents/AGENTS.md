@@ -271,6 +271,9 @@ uv run python -m pytest tests/ -v  # (working-directory: lib)
 
 # Lint all packages from workspace root
 uv run ruff check .
+
+# Run Android Companion App WebView frontend E2E tests against local HA container (:8123)
+cd tests/frontend && npm install && npm test
 ```
 
 ## Release Process
@@ -299,7 +302,9 @@ For the full release workflow and commit conventions, see [CONTRIBUTING.md](CONT
     - Phase 1: Merge library PR → Merge Release PR → Wait for PyPI publish.
     - Phase 2: Open PR updating `custom_components/kospel/manifest.json` requirements to the published PyPI version → Merge integration PR.
     *Never* point `manifest.json` on `master` to an unreleased PyPI package, as `Validate Manifest Requirements` (`hassfest`) checks against live PyPI.
-
+13. **Frontend Custom Card Registration, Cache-Busting & WebView Compatibility**:
+    - **Use `lovelace.resources` in storage mode; do NOT call `add_extra_js_url()` alongside storage resources**: Register `/kospel_static` via `hass.http.async_register_static_paths` (`cache_headers=False`) in `async_setup`, and sync versioned URLs (`?v={version}`) into `ResourceStorageCollection` (`await resources.async_load()` then `resources.async_items()` — *not* `async_get_items`, which does not exist in HA Core). Only fall back to `add_extra_js_url()` when Lovelace is in YAML resource mode: in HA 2026.x, `extra_modules` in `index.html` can execute on mobile CPUs *before* `app.js` installs `CustomElementRegistryPolyfill` (replacing `window.customElements`), wiping out early `customElements.define()` calls while preventing ES module re-evaluation. Always wrap `customElements.define()` in `registerWhenHaReady()` as defense-in-depth.
+    - **Avoid un-transpiled top-level `?.` optional chaining & `location-changed` hacks**: Older Android System WebViews throw a top-level `SyntaxError` on `?.`, and firing synthetic `location-changed` events fights HA's native `hui-card` `customElements.whenDefined()` upgrade lifecycle.
 
 ## AI Agent Behavioral Guidelines
 

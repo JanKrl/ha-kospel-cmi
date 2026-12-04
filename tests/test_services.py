@@ -36,7 +36,9 @@ sys.modules["homeassistant.exceptions"] = SimpleNamespace(
 sys.modules["homeassistant.helpers"] = MagicMock()
 sys.modules["homeassistant.helpers.config_validation"] = MagicMock()
 sys.modules["homeassistant.helpers.device_registry"] = MagicMock()
+sys.modules["homeassistant.helpers.entity_registry"] = MagicMock()
 sys.modules["homeassistant.helpers.entity"] = MagicMock()
+sys.modules["homeassistant.helpers.typing"] = MagicMock()
 sys.modules["homeassistant.helpers.update_coordinator"] = MagicMock()
 
 from custom_components.kospel.services import (
@@ -273,3 +275,76 @@ async def test_get_weekday_schedule_service(hass):
             "saturday": 6,
             "sunday": 7,
         }
+
+
+@pytest.mark.asyncio
+async def test_get_program_auto_selects_schedule_capable_device_skipping_ppe4(hass):
+    """When device_id is empty, auto-select EkcoM3 and ignore non-schedule Ppe4."""
+    async_setup_services(hass)
+    handle_get_program = hass.services.async_register.call_args_list[2][0][2]
+
+    from kospel_cmi.controller.schedules import DailyProgram, ScheduleTimeSlot
+
+    # PPE.4 controller has no set_program attribute
+    ppe4_coord = MagicMock()
+    ppe4_coord.heater_controller = SimpleNamespace()
+
+    # EKCO.M3 controller supports schedules
+    ekco_coord = MagicMock()
+    ekco_controller = MagicMock()
+    ekco_controller.set_program = AsyncMock()
+    ekco_controller.get_program = AsyncMock(
+        return_value=DailyProgram(
+            slots=[
+                ScheduleTimeSlot(start_minute=60, stop_minute=180, preset_id=2),
+                ScheduleTimeSlot(start_minute=65535, stop_minute=65535, preset_id=65535),
+            ]
+        )
+    )
+    ekco_coord.heater_controller = ekco_controller
+
+    hass.data[DOMAIN]["ppe4-entry"] = ppe4_coord
+    hass.data[DOMAIN]["ekco-entry"] = ekco_coord
+    hass.data[DOMAIN]["_static_registered"] = True
+
+    call = MagicMock()
+    call.data = {"device_id": "", "schedule_type": "ch", "program_id": 1}
+
+    response = await handle_get_program(call)
+    assert response == {"slots": [{"start_minute": 60, "stop_minute": 180, "preset_id": 2}]}
+
+
+@pytest.mark.asyncio
+async def test_get_program_resolves_entity_id(hass):
+    """Resolve coordinator from a climate entity_id via entity_registry."""
+    async_setup_services(hass)
+    handle_get_program = hass.services.async_register.call_args_list[2][0][2]
+
+    from kospel_cmi.controller.schedules import DailyProgram
+
+    device_registry = MagicMock()
+    device_registry.async_get.return_value = None
+
+    entity_registry = MagicMock()
+    entity_registry.async_get.return_value = SimpleNamespace(config_entry_id="ekco-entry")
+
+    ekco_coord = MagicMock()
+    ekco_controller = MagicMock()
+    ekco_controller.set_program = AsyncMock()
+    ekco_controller.get_program = AsyncMock(return_value=DailyProgram(slots=[]))
+    ekco_coord.heater_controller = ekco_controller
+    hass.data[DOMAIN]["ekco-entry"] = ekco_coord
+
+    with (
+        patch("custom_components.kospel.services.dr.async_get", return_value=device_registry),
+        patch("custom_components.kospel.services.er.async_get", return_value=entity_registry),
+    ):
+        call = MagicMock()
+        call.data = {
+            "device_id": "climate.grzejnik_kospel",
+            "schedule_type": "ch",
+            "program_id": 1,
+        }
+        response = await handle_get_program(call)
+        assert response == {"slots": []}
+

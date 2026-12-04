@@ -1,0 +1,16 @@
+name: ha-kospel-dev
+
+services:
+  homeassistant:
+    container_name: ha-kospel-dev
+    image: ghcr.io/home-assistant/home-assistant:stable
+    volumes:
+      - ./ha-config:/config
+      - ../../custom_components/kospel:/config/custom_components/kospel
+      - ../../lib:/kospel-cmi-lib:ro
+    environment:
+      - TZ=Europe/Warsaw
+      - PYTHONPATH=/kospel-cmi-lib/src
+    ports:
+      - "8123:8123"
+    restart: unless-stopped

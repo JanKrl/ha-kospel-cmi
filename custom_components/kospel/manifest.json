@@ -1,11 +1,15 @@
 {
   "domain": "kospel",
   "name": "Kospel Electric Heaters",
+  "after_dependencies": [
+    "lovelace"
+  ],
   "codeowners": [
     "@JanKrl"
   ],
   "config_flow": true,
   "dependencies": [
+    "frontend",
     "http",
     "network"
   ],

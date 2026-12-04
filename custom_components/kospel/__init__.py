@@ -2,6 +2,7 @@
 
 import logging
 from pathlib import Path
+from typing import Any
 
 import aiohttp
 from kospel_cmi import (
@@ -31,6 +32,7 @@ from .const import (
     get_yaml_state_file_path,
 )
 from .coordinator import KospelDataUpdateCoordinator
+from .lovelace import async_setup_frontend
 from .services import async_setup_services
 
 _LOGGER = logging.getLogger(__name__)
@@ -43,6 +45,14 @@ PLATFORMS: list[str] = [
     "sensor",
     "water_heater",
 ]
+
+
+async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
+    """Set up the Kospel domain (frontend assets and schedule services)."""
+    hass.data.setdefault(DOMAIN, {})
+    async_setup_services(hass)
+    await async_setup_frontend(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -99,6 +109,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     async_setup_services(hass)
+    await async_setup_frontend(hass)
 
     return True
 
