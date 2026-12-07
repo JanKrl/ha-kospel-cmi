@@ -1,6 +1,7 @@
 """Diagnostics support for Kospel."""
+
+from enum import Enum
 from typing import Any
-import inspect
 
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.config_entries import ConfigEntry
@@ -28,15 +29,17 @@ async def async_get_config_entry_diagnostics(
         raw_registers = getattr(device, "_registers", {})
         
         # Dump evaluated properties
-        parsed_properties = {}
-        for name, member in inspect.getmembers(type(device), predicate=lambda x: isinstance(x, property)):
+        parsed_properties: dict[str, Any] = {}
+        for name, attr in vars(type(device)).items():
+            if not isinstance(attr, property):
+                continue
             try:
                 val = getattr(device, name)
-                # Format Enums and other types for readability
-                if hasattr(val, "name") and hasattr(val, "value"):
-                    parsed_properties[name] = f"{type(val).__name__}.{val.name} ('{val.value}')"
-                else:
-                    parsed_properties[name] = val
+                parsed_properties[name] = (
+                    f"{type(val).__name__}.{val.name} ('{val.value}')"
+                    if isinstance(val, Enum)
+                    else val
+                )
             except Exception as e:
                 parsed_properties[name] = f"Error: {e}"
 

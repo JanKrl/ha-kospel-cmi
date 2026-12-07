@@ -4,7 +4,6 @@ import logging
 from pathlib import Path
 from typing import Any
 
-import aiohttp
 from kospel_cmi import (
     EkcoM3,
     HttpCmiBackend,
@@ -18,6 +17,7 @@ from kospel_cmi import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
     BACKEND_TYPE_HTTP,
@@ -61,7 +61,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     backend_type = entry.data.get(CONF_BACKEND_TYPE, BACKEND_TYPE_HTTP)
     device_type = entry.data.get(CONF_DEVICE_TYPE, DEVICE_TYPE_EKCO_M3)
-    session: aiohttp.ClientSession | None = None
     heater_controller: KospelController
 
     if backend_type == BACKEND_TYPE_YAML:
@@ -81,7 +80,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             heater_controller = EkcoM3(backend=backend_cmi, strict_refresh=True)
     else:
         heater_ip = entry.data[CONF_HEATER_IP]
-        session = aiohttp.ClientSession()
+        session = async_get_clientsession(hass)
         if device_type == DEVICE_TYPE_PPE4:
             api_base_url = f"http://{heater_ip}/api"
             backend_modbus_http = HttpModbusBackend(session, api_base_url)
@@ -101,8 +100,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data[DOMAIN][entry.entry_id] = coordinator
         await coordinator.async_config_entry_first_refresh()
     except Exception as err:
-        if session is not None:
-            await session.close()
         _LOGGER.error("Error setting up Kospel integration: %s", err)
         raise ConfigEntryNotReady from err
 
@@ -119,8 +116,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
     if unload_ok:
-        coordinator: KospelDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
-        await coordinator.heater_controller.aclose()
+        # Shared ClientSession is owned by Home Assistant; do not close it on unload.
         hass.data[DOMAIN].pop(entry.entry_id)
 
     return unload_ok

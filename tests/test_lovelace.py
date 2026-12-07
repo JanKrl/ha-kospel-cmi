@@ -20,6 +20,7 @@ for _mod in (
     "homeassistant.const",
     "homeassistant.core",
     "homeassistant.helpers",
+    "homeassistant.helpers.aiohttp_client",
     "homeassistant.helpers.config_validation",
     "homeassistant.helpers.device_registry",
     "homeassistant.helpers.entity_registry",

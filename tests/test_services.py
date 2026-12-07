@@ -34,6 +34,7 @@ sys.modules["homeassistant.exceptions"] = SimpleNamespace(
     ConfigEntryNotReady=Exception,
 )
 sys.modules["homeassistant.helpers"] = MagicMock()
+sys.modules["homeassistant.helpers.aiohttp_client"] = MagicMock()
 sys.modules["homeassistant.helpers.config_validation"] = MagicMock()
 sys.modules["homeassistant.helpers.device_registry"] = MagicMock()
 sys.modules["homeassistant.helpers.entity_registry"] = MagicMock()
