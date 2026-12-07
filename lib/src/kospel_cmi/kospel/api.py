@@ -50,13 +50,9 @@ async def read_register(
         async with session.get(url, timeout=5) as response:
             response.raise_for_status()
             data = await response.json()
-    except aiohttp.ClientError as e:
+    except (aiohttp.ClientError, json.JSONDecodeError) as e:
         raise KospelConnectionError(
-            f"HTTP error reading register {register} from {url}"
-        ) from e
-    except json.JSONDecodeError as e:
-        raise KospelConnectionError(
-            f"Invalid JSON reading register {register} from {url}"
+            f"HTTP or JSON error reading register {register} from {url}"
         ) from e
 
     if not isinstance(data, dict):
@@ -120,13 +116,9 @@ async def read_registers(
         async with session.get(url, timeout=5) as response:
             response.raise_for_status()
             data = await response.json()
-    except aiohttp.ClientError as e:
+    except (aiohttp.ClientError, json.JSONDecodeError) as e:
         raise KospelConnectionError(
-            f"HTTP error reading registers from {start_register} at {url}"
-        ) from e
-    except json.JSONDecodeError as e:
-        raise KospelConnectionError(
-            f"Invalid JSON reading registers from {start_register} at {url}"
+            f"HTTP or JSON error reading registers from {start_register} at {url}"
         ) from e
 
     if not isinstance(data, dict):
@@ -197,13 +189,9 @@ async def write_register(
         async with session.post(url, json=hex_value, timeout=5) as response:
             response.raise_for_status()
             data = await response.json()
-    except aiohttp.ClientError as e:
+    except (aiohttp.ClientError, json.JSONDecodeError) as e:
         raise KospelConnectionError(
-            f"HTTP error writing register {register} to {url}"
-        ) from e
-    except json.JSONDecodeError as e:
-        raise KospelConnectionError(
-            f"Invalid JSON after write to register {register} at {url}"
+            f"HTTP or JSON error writing register {register} to {url}"
         ) from e
 
     if not isinstance(data, dict):

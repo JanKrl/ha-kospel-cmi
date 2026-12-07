@@ -4,33 +4,12 @@ This module contains tools to decode human-readable values from heater registers
 A register value can represent a single value (like temperature of pressure) or be a bitmask of boolean values.
 """
 
-from typing import Callable, Optional, Protocol, TypeVar
+from typing import Callable, Optional, TypeVar
 
 from .enums import HeaterMode
 from .utils import get_bit, reg_to_int
 
 T = TypeVar("T")
-
-
-class Decoder(Protocol[T]):
-    """Decoder takes raw hex value of a register and returns readable value.
-    Some decoders like single-bit flags may require bit_index.
-
-    All decoders must accept bit_index parameter (even if they ignore it)
-    to support both full-register and bit-index decoders.
-
-    Args:
-        hex_val: Hex string from register
-        bit_index: Optional bit index (required for some decoders, ignored for others)
-
-    Returns:
-        Optional[T]: Readable value (may be dict, string, bool, float, etc. depending on decoder)
-                        None: If decoding fails
-    """
-
-    def __call__(
-        self, hex_val: str, bit_index: Optional[int] = None
-    ) -> Optional[T]: ...
 
 
 def decode_map(
@@ -52,9 +31,7 @@ def decode_map(
     return _decoder
 
 
-def decode_heater_mode(
-    hex_val: str, bit_index: Optional[int] = None
-) -> Optional[HeaterMode]:
+def decode_heater_mode(hex_val: str) -> Optional[HeaterMode]:
     """Decode heater mode from register 0b55 hex string.
 
     Bits: 3=SUMMER, 5=WINTER, 6=PARTY, 7=VACATION, 9=MANUAL.
@@ -62,7 +39,6 @@ def decode_heater_mode(
 
     Args:
         hex_val: Hex string from register 0b55
-        bit_index: Ignored
     """
     MANUAL_BIT = 9
     PARTY_BIT = 6
@@ -113,9 +89,7 @@ def decode_bit_boolean(hex_val: str, bit_index: Optional[int] = None) -> Optiona
         return None
 
 
-def decode_scaled_x10(
-    hex_val: str, bit_index: Optional[int] = None
-) -> Optional[float]:
+def decode_scaled_x10(hex_val: str) -> Optional[float]:
     """Decode value scaled by 10 (stored as value × 10 in register).
 
     Use for temperatures (°C), durations (hours), and any value with 0.1 precision.
@@ -123,7 +97,6 @@ def decode_scaled_x10(
 
     Args:
         hex_val: Hex string from register
-        bit_index: Ignored
     """
     try:
         if hex_val is None or len(hex_val) != 4:
@@ -135,9 +108,7 @@ def decode_scaled_x10(
         return None
 
 
-def decode_scaled_x100(
-    hex_val: str, bit_index: Optional[int] = None
-) -> Optional[float]:
+def decode_scaled_x100(hex_val: str) -> Optional[float]:
     """Decode value scaled by 100 (stored as value × 100 in register).
 
     Use for pressure (bar), flow, and any value with 0.01 precision.
@@ -145,7 +116,6 @@ def decode_scaled_x100(
 
     Args:
         hex_val: Hex string from register
-        bit_index: Ignored
     """
     try:
         if hex_val is None or len(hex_val) != 4:
@@ -157,9 +127,7 @@ def decode_scaled_x100(
         return None
 
 
-def decode_raw_int(
-    hex_val: str, bit_index: Optional[int] = None
-) -> Optional[int]:
+def decode_raw_int(hex_val: str) -> Optional[int]:
     """Decode raw 16-bit signed integer from register.
 
     Use for registers that store integer values (e.g. duration, timestamps).
@@ -167,7 +135,6 @@ def decode_raw_int(
 
     Args:
         hex_val: Hex string from register
-        bit_index: Ignored
     """
     try:
         if hex_val is None or len(hex_val) != 4:
