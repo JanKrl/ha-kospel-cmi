@@ -63,6 +63,7 @@ sys.modules["homeassistant.core"] = _ha_core_mock
 sys.modules["homeassistant.data_entry_flow"] = MagicMock()
 sys.modules["homeassistant.exceptions"] = MagicMock()
 sys.modules["homeassistant.helpers"] = MagicMock()
+sys.modules.setdefault("homeassistant.helpers.aiohttp_client", MagicMock())
 sys.modules["homeassistant.helpers.entity"] = MagicMock()
 sys.modules["homeassistant.helpers.entity_platform"] = MagicMock()
 sys.modules["homeassistant.helpers.update_coordinator"] = MagicMock()

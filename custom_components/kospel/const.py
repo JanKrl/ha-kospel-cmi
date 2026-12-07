@@ -1,6 +1,5 @@
 """Constants for the Kospel integration."""
 
-import math
 from datetime import timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Optional
@@ -50,19 +49,14 @@ YAML_STATE_FILE_RELATIVE = YAML_EKCOM3_STATE_FILE_RELATIVE
 # Update intervals
 SCAN_INTERVAL = timedelta(seconds=15)
 
-# Consecutive failed coordinator polls before entities report unavailable (~90s at default scan).
-COMMUNICATION_FAILURE_THRESHOLD = max(
-    1, int(math.ceil(90.0 / SCAN_INTERVAL.total_seconds()))
-)
+# Consecutive failed coordinator polls before entities report unavailable (6 × 15s = 90s).
+COMMUNICATION_FAILURE_THRESHOLD = 6
 
 # Delay before coordinator refresh after set operations (device needs time to persist).
 CONF_REFRESH_DELAY_AFTER_SET = "refresh_delay_after_set"
 DEFAULT_REFRESH_DELAY_AFTER_SET = 1.0  # seconds
 REFRESH_DELAY_MIN = 0.5
 REFRESH_DELAY_MAX = 5.0
-
-# Simulation mode constants (deprecated; migration only)
-SIMULATION_MODE_ENV_VAR = "SIMULATION_MODE"
 
 
 def get_yaml_state_file_path(

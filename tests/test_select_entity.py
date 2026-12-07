@@ -22,6 +22,7 @@ sys.modules["homeassistant.components"] = MagicMock()
 sys.modules["homeassistant.core"] = MagicMock()
 sys.modules["homeassistant.exceptions"] = MagicMock()
 sys.modules["homeassistant.helpers"] = MagicMock()
+sys.modules.setdefault("homeassistant.helpers.aiohttp_client", MagicMock())
 sys.modules["homeassistant.helpers.entity"] = MagicMock()
 entity_mod = sys.modules["homeassistant.helpers.entity"]
 entity_mod.EntityCategory = MagicMock()
