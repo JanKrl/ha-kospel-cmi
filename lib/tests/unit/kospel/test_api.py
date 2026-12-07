@@ -62,6 +62,25 @@ async def test_read_register_connection_error_wraps() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("body", "content_type"),
+    [
+        ("{bad json", "application/json"),
+        ("<html>nope</html>", "text/html"),
+    ],
+)
+async def test_read_register_invalid_json_or_content_type_raises(
+    body: str, content_type: str
+) -> None:
+    """read_register raises KospelConnectionError on malformed JSON or non-JSON content."""
+    with aioresponses.aioresponses() as m:
+        m.get(f"{BASE}/0b55/1", body=body, content_type=content_type)
+        async with aiohttp.ClientSession() as session:
+            with pytest.raises(KospelConnectionError):
+                await read_register(session, BASE, "0b55")
+
+
+@pytest.mark.asyncio
 async def test_read_registers_partial_ok_validates_present_values() -> None:
     """read_registers accepts partial regs dict; validates each value."""
     with aioresponses.aioresponses() as m:

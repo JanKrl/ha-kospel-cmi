@@ -11,7 +11,7 @@ This library provides a Python client for controlling Kospel electric heaters (`
 - **Type-safe**: Strict type hinting and `KospelController` / `WaterHeaterController` protocols
 - **Multi-device support**: Explicit controllers for `EkcoM3` (`CmiBackend`) and `Ppe4` (`ModbusBackend`)
 - **Simulator-capable**: Full YAML simulator for both C.MI and ModBus devices (no hardware required)
-- **Protocol-based**: Decoder/encoder and backend interfaces via Python `Protocol` types
+- **Protocol-based**: Controller, encoder, and backend interfaces via Python `Protocol` types
 - **Device discovery**: `probe_device()` and `discover_devices()` to find both C.MI and ModBus Kospel devices on the network
 
 ## Implemented Features
