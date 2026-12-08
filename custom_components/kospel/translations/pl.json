@@ -106,7 +106,7 @@
     "step": {
       "user": {
         "title": "Wybierz metodę połączenia",
-        "description": "Wybierz skanowanie sieci, ręczne wprowadzenie albo tryb YAML do rozwoju.",
+        "description": "Wybierz skanowanie sieci albo ręczne wprowadzenie danych.",
         "data": {
           "connection_mode": "Metoda"
         }
@@ -170,13 +170,6 @@
         "description": "Urządzenie pod tym adresem zgłosiło **{detected_model}** (nr seryjny: `{serial_number}`), co nie mogło zostać potwierdzone jako **{selected_model}**. Wybierz, czy chcesz wrócić do konfiguracji, czy wymusić dodanie.",
         "data": {
           "action": "Akcja"
-        }
-      },
-      "yaml": {
-        "title": "Tryb deweloperski YAML",
-        "description": "Wybierz symulowany model urządzenia Kospel.",
-        "data": {
-          "device_type": "Symulowany model urządzenia"
         }
       },
       "http": {

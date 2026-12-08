@@ -16,8 +16,6 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResult
 
 from .const import (
-    BACKEND_TYPE_HTTP,
-    BACKEND_TYPE_YAML,
     CONF_BACKEND_TYPE,
     CONF_DEVICE_ID,
     CONF_DEVICE_TYPE,
@@ -46,11 +44,6 @@ CMI_DEVICE_TYPES: dict[str, str] = {
 }
 
 MODBUS_DEVICE_TYPES: dict[str, str] = {
-    DEVICE_TYPE_PPE4: "PPE.4",
-}
-
-ALL_DEVICE_TYPES: dict[str, str] = {
-    DEVICE_TYPE_EKCO_M3: "EKCO.M3",
     DEVICE_TYPE_PPE4: "PPE.4",
 }
 
@@ -224,7 +217,7 @@ async def _discover_by_network_scan(
 class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Kospel."""
 
-    VERSION = 2
+    VERSION = 3
 
     def __init__(self) -> None:
         """Initialize config flow."""
@@ -297,7 +290,6 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             return self.async_create_entry(
                 title=f"Kospel Heater {heater_ip} (device {device_id})",
                 data={
-                    CONF_BACKEND_TYPE: BACKEND_TYPE_HTTP,
                     CONF_DEVICE_TYPE: device_type,
                     CONF_HEATER_IP: heater_ip,
                     CONF_DEVICE_ID: device_id,
@@ -321,7 +313,6 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                             {
                                 "network_scan": "Network scan",
                                 "manual": "Manual entry",
-                                "yaml": "YAML (for development only)",
                             }
                         )
                     }
@@ -329,38 +320,10 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             )
 
         mode = user_input["connection_mode"]
-        if mode == "yaml":
-            return await self.async_step_yaml()
         if mode == "manual":
             return await self.async_step_manual()
 
         return await self._async_continue_http_method(mode)
-
-    async def async_step_yaml(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """Handle YAML development mode device type selection."""
-        if user_input is None:
-            return self._show_form_compat(
-                step_id="yaml",
-                data_schema=vol.Schema(
-                    {
-                        vol.Required(
-                            CONF_DEVICE_TYPE, default=DEVICE_TYPE_EKCO_M3
-                        ): vol.In(ALL_DEVICE_TYPES),
-                    }
-                ),
-            )
-
-        device_type = user_input[CONF_DEVICE_TYPE]
-        model_label = DEVICE_TYPE_MODELS.get(device_type, device_type)
-        return self.async_create_entry(
-            title=f"Kospel {model_label} (YAML / development)",
-            data={
-                CONF_BACKEND_TYPE: BACKEND_TYPE_YAML,
-                CONF_DEVICE_TYPE: device_type,
-            },
-        )
 
     async def async_step_manual(
         self, user_input: dict[str, Any] | None = None
@@ -550,7 +513,6 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_create_entry(
             title=f"Kospel Heater {heater_ip} (device {device_id})",
             data={
-                CONF_BACKEND_TYPE: BACKEND_TYPE_HTTP,
                 CONF_DEVICE_TYPE: device_type,
                 CONF_HEATER_IP: heater_ip,
                 CONF_DEVICE_ID: device_id,
@@ -697,7 +659,6 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         serial = info.get("serial_number")
 
         entry_data: dict[str, Any] = {
-            CONF_BACKEND_TYPE: BACKEND_TYPE_HTTP,
             CONF_DEVICE_TYPE: device_type,
             CONF_HEATER_IP: heater_ip,
             CONF_DEVICE_ID: device_id,
@@ -785,21 +746,24 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_migrate_entry(
         self, hass: HomeAssistant, entry: config_entries.ConfigEntry
     ) -> bool:
-        """Migrate config entry from version 1 to 2."""
-        if entry.version >= 2:
+        """Migrate config entry from version 1 or 2 to 3."""
+        if entry.version >= 3:
             return True
 
         data = dict(entry.data)
-        if CONF_BACKEND_TYPE not in data:
-            data[CONF_BACKEND_TYPE] = (
-                BACKEND_TYPE_YAML
-                if data.get(CONF_SIMULATION_MODE, False)
-                else BACKEND_TYPE_HTTP
+        if data.get(CONF_BACKEND_TYPE) == "yaml" or data.get(
+            CONF_SIMULATION_MODE, False
+        ):
+            LOGGER.error(
+                "YAML backend has been discontinued. Remove config entry %s and "
+                "connect via HTTP (or use tools/simulator for local development).",
+                entry.entry_id,
             )
-            if CONF_SIMULATION_MODE in data:
-                del data[CONF_SIMULATION_MODE]
+            return False
 
-        hass.config_entries.async_update_entry(entry, data=data, version=2)
+        data.pop(CONF_BACKEND_TYPE, None)
+        data.pop(CONF_SIMULATION_MODE, None)
+        hass.config_entries.async_update_entry(entry, data=data, version=3)
         return True
 
     @staticmethod

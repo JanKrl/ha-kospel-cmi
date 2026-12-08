@@ -106,7 +106,7 @@
     "step": {
       "user": {
         "title": "Choose connection method",
-        "description": "Select network scan, manual entry, or YAML mode for development.",
+        "description": "Select network scan or manual entry.",
         "data": {
           "connection_mode": "Method"
         }
@@ -161,13 +161,6 @@
         "description": "The device at this address reported **{detected_model}** (serial: `{serial_number}`), which could not be confirmed as **{selected_model}**. Choose whether to return to setup or force confirmation.",
         "data": {
           "action": "Action"
-        }
-      },
-      "yaml": {
-        "title": "YAML development mode",
-        "description": "Select the simulated Kospel device model.",
-        "data": {
-          "device_type": "Simulated device model"
         }
       },
       "http": {

@@ -6,6 +6,7 @@ the project's aiohttp version.
 """
 
 import sys
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -61,7 +62,11 @@ _ha_core_mock = MagicMock()
 _ha_core_mock.callback = lambda f: f
 sys.modules["homeassistant.core"] = _ha_core_mock
 sys.modules["homeassistant.data_entry_flow"] = MagicMock()
-sys.modules["homeassistant.exceptions"] = MagicMock()
+sys.modules["homeassistant.exceptions"] = SimpleNamespace(
+    HomeAssistantError=Exception,
+    ConfigEntryNotReady=type("ConfigEntryNotReady", (Exception,), {}),
+    ConfigEntryError=type("ConfigEntryError", (Exception,), {}),
+)
 sys.modules["homeassistant.helpers"] = MagicMock()
 sys.modules.setdefault("homeassistant.helpers.aiohttp_client", MagicMock())
 sys.modules["homeassistant.helpers.entity"] = MagicMock()
@@ -76,17 +81,19 @@ def _device_info(**kwargs):
 sys.modules["homeassistant.helpers.entity"].DeviceInfo = _device_info
 
 from custom_components.kospel.const import (
+    CONF_BACKEND_TYPE,
     CONF_DEVICE_ID,
     CONF_DEVICE_TYPE,
+    CONF_HEATER_IP,
     CONF_REFRESH_DELAY_AFTER_SET,
     CONF_SERIAL_NUMBER,
+    CONF_SIMULATION_MODE,
     DEVICE_TYPE_EKCO_M3,
     DEVICE_TYPE_PPE4,
     REFRESH_DELAY_MAX,
     REFRESH_DELAY_MIN,
     get_device_identifier,
     get_device_info,
-    get_yaml_state_file_path,
     make_unique_id,
 )
 from custom_components.kospel.config_flow import (
@@ -160,19 +167,17 @@ class TestGetDeviceInfo:
         info = get_device_info(entry)
         assert ("kospel", "legacy-uuid") in info["identifiers"]
 
-    def test_model_reflects_device_type(self, tmp_path) -> None:
-        """get_device_info and get_yaml_state_file_path reflect device_type."""
+    def test_model_reflects_device_type(self) -> None:
+        """get_device_info reflects device_type."""
         entry_ekco = MagicMock()
         entry_ekco.data = {CONF_DEVICE_TYPE: DEVICE_TYPE_EKCO_M3}
         entry_ekco.entry_id = "e1"
         assert get_device_info(entry_ekco)["model"] == "EKCO.M3"
-        assert get_yaml_state_file_path(tmp_path, DEVICE_TYPE_EKCO_M3).name == "state_ekcom3.yaml"
 
         entry_ppe4 = MagicMock()
         entry_ppe4.data = {CONF_DEVICE_TYPE: DEVICE_TYPE_PPE4}
         entry_ppe4.entry_id = "e2"
         assert get_device_info(entry_ppe4)["model"] == "PPE.4"
-        assert get_yaml_state_file_path(tmp_path, DEVICE_TYPE_PPE4).name == "state_ppe4.yaml"
 
 
 class TestValidateHttpInput:
@@ -608,8 +613,8 @@ class TestKospelOptionsFlowHandler:
             schema({CONF_REFRESH_DELAY_AFTER_SET: 10.0})
 
 
-class TestManualAndYamlMultiDeviceFlow:
-    """Tests for unified Manual (C.MI / ModBus), mismatch confirmation, and YAML device type selection."""
+class TestManualMultiDeviceFlow:
+    """Tests for unified Manual (C.MI / ModBus) and mismatch confirmation flow."""
 
     def _setup_handler(self) -> KospelConfigFlowHandler:
         handler = KospelConfigFlowHandler()
@@ -631,16 +636,43 @@ class TestManualAndYamlMultiDeviceFlow:
         return handler
 
     @pytest.mark.asyncio
-    async def test_yaml_mode_prompts_for_device_type_and_creates_entry(self) -> None:
-        """Selecting yaml in user step prompts for device_type and creates entry."""
+    async def test_user_step_excludes_yaml_mode(self) -> None:
+        """User step only offers network_scan and manual (no YAML option)."""
         handler = self._setup_handler()
-        step1 = await handler.async_step_user({"connection_mode": "yaml"})
+        step1 = await handler.async_step_user(None)
         assert step1["type"] == "show_form"
-        assert step1["step_id"] == "yaml"
+        assert step1["step_id"] == "user"
+        mode_validator = step1["data_schema"].schema["connection_mode"]
+        assert "yaml" not in mode_validator.container
 
-        step2 = await handler.async_step_yaml({CONF_DEVICE_TYPE: DEVICE_TYPE_PPE4})
-        assert step2["type"] == "create_entry"
-        assert step2["data"][CONF_DEVICE_TYPE] == DEVICE_TYPE_PPE4
+    @pytest.mark.asyncio
+    async def test_http_cmi_accepts_host_with_port(self) -> None:
+        """Manual C.MI setup preserves host:port (for local HTTP simulator)."""
+        handler = self._setup_handler()
+        dev_detail = MagicMock()
+        dev_detail.device_id = 65
+        dev_detail.model_name = "EKCO.M3"
+        info = MagicMock()
+        info.device_ids = [65]
+        info.serial_number = "SIM00001"
+        info.devices = [dev_detail]
+
+        with patch(
+            "custom_components.kospel.config_flow.probe_device",
+            new_callable=AsyncMock,
+            return_value=info,
+        ):
+            result = await handler.async_step_http_cmi(
+                {
+                    "heater_ip": "127.0.0.1:8080",
+                    CONF_DEVICE_ID: 65,
+                    CONF_DEVICE_TYPE: DEVICE_TYPE_EKCO_M3,
+                }
+            )
+
+        assert result["type"] == "create_entry"
+        assert result["data"][CONF_HEATER_IP] == "127.0.0.1:8080"
+        assert CONF_BACKEND_TYPE not in result["data"]
 
     @pytest.mark.asyncio
     async def test_manual_mode_selects_cmi_or_modbus(self) -> None:
@@ -722,3 +754,79 @@ class TestManualAndYamlMultiDeviceFlow:
         )
         assert confirm_res["type"] == "create_entry"
         assert confirm_res["data"][CONF_DEVICE_TYPE] == DEVICE_TYPE_PPE4
+
+
+class TestConfigEntryMigration:
+    """Tests for V1/V2 -> V3 config entry migration."""
+
+    @pytest.mark.asyncio
+    async def test_migrates_v2_http_entry_to_v3(self) -> None:
+        """V2 HTTP entry strips backend_type and bumps version to 3."""
+        handler = KospelConfigFlowHandler()
+        hass = MagicMock()
+        entry = MagicMock()
+        entry.version = 2
+        entry.entry_id = "e-http-v2"
+        entry.data = {
+            CONF_BACKEND_TYPE: "http",
+            CONF_DEVICE_TYPE: DEVICE_TYPE_EKCO_M3,
+            CONF_HEATER_IP: "192.168.1.50",
+            CONF_DEVICE_ID: 65,
+            CONF_SERIAL_NUMBER: "mi01_1",
+        }
+
+        assert await handler.async_migrate_entry(hass, entry) is True
+        hass.config_entries.async_update_entry.assert_called_once()
+        _, kwargs = hass.config_entries.async_update_entry.call_args
+        assert kwargs["version"] == 3
+        assert CONF_BACKEND_TYPE not in kwargs["data"]
+        assert kwargs["data"][CONF_HEATER_IP] == "192.168.1.50"
+
+    @pytest.mark.asyncio
+    async def test_migrates_v1_http_entry_to_v3(self) -> None:
+        """V1 HTTP entry strips simulation_mode and bumps version to 3."""
+        handler = KospelConfigFlowHandler()
+        hass = MagicMock()
+        entry = MagicMock()
+        entry.version = 1
+        entry.entry_id = "e-http-v1"
+        entry.data = {
+            CONF_SIMULATION_MODE: False,
+            CONF_HEATER_IP: "192.168.1.50",
+            CONF_DEVICE_ID: 65,
+        }
+
+        assert await handler.async_migrate_entry(hass, entry) is True
+        _, kwargs = hass.config_entries.async_update_entry.call_args
+        assert kwargs["version"] == 3
+        assert CONF_SIMULATION_MODE not in kwargs["data"]
+        assert kwargs["data"][CONF_HEATER_IP] == "192.168.1.50"
+
+    @pytest.mark.asyncio
+    async def test_rejects_v2_yaml_entry_migration(self) -> None:
+        """Discontinued V2 YAML entry returns False during migration."""
+        handler = KospelConfigFlowHandler()
+        hass = MagicMock()
+        entry = MagicMock()
+        entry.version = 2
+        entry.entry_id = "e-yaml-v2"
+        entry.data = {
+            CONF_BACKEND_TYPE: "yaml",
+            CONF_DEVICE_TYPE: DEVICE_TYPE_EKCO_M3,
+        }
+
+        assert await handler.async_migrate_entry(hass, entry) is False
+        hass.config_entries.async_update_entry.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_rejects_v1_simulation_entry_migration(self) -> None:
+        """Discontinued V1 simulation_mode=True entry returns False during migration."""
+        handler = KospelConfigFlowHandler()
+        hass = MagicMock()
+        entry = MagicMock()
+        entry.version = 1
+        entry.entry_id = "e-sim-v1"
+        entry.data = {CONF_SIMULATION_MODE: True}
+
+        assert await handler.async_migrate_entry(hass, entry) is False
+        hass.config_entries.async_update_entry.assert_not_called()

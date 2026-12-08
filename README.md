@@ -159,7 +159,7 @@ When adding the integration in Home Assistant:
 
 See [Advanced usage and technical notes](docs/advanced-usage.md) for:
 
-- backend details (HTTP vs YAML mode),
+- local HTTP connection details and development simulator (`tools/simulator`),
 - entity behavior details and known limitations,
 - tuning options,
 - development and test commands,

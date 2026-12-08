@@ -1,9 +1,31 @@
 name: ha-kospel-dev
 
 services:
+  kospel-sim:
+    container_name: ha-kospel-sim
+    image: ghcr.io/home-assistant/home-assistant:stable
+    working_dir: /workspace
+    volumes:
+      - ../..:/workspace:ro
+    command:
+      - python3
+      - -m
+      - tools.simulator
+      - --device
+      - ekco_m3
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
   homeassistant:
     container_name: ha-kospel-dev
     image: ghcr.io/home-assistant/home-assistant:stable
+    depends_on:
+      - kospel-sim
     volumes:
       - ./ha-config:/config
       - ../../custom_components/kospel:/config/custom_components/kospel

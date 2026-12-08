@@ -1,14 +1,13 @@
 """Shared fixtures and test configuration for pytest."""
 
 import pytest
-from pathlib import Path
 from typing import Dict
 from unittest.mock import AsyncMock
 
 import aiohttp
 
 from kospel_cmi.controller.device import EkcoM3
-from kospel_cmi.kospel.backend import HttpRegisterBackend, YamlRegisterBackend
+from kospel_cmi.kospel.backend import HttpCmiBackend
 
 
 @pytest.fixture
@@ -26,13 +25,6 @@ def mock_session() -> AsyncMock:
     session.__aenter__ = AsyncMock(return_value=session)
     session.__aexit__ = AsyncMock(return_value=None)
     return session
-
-
-@pytest.fixture
-def mock_state_file(tmp_path: Path) -> Path:
-    """Temporary mock state file fixture."""
-    state_file = tmp_path / "heater_mock_state.yaml"
-    return state_file
 
 
 @pytest.fixture
@@ -148,19 +140,11 @@ def sample_registers_off_mode() -> Dict[str, str]:
 
 
 @pytest.fixture
-def yaml_backend_state_file(tmp_path: Path) -> Path:
-    """Path to a temporary YAML state file for YamlRegisterBackend tests."""
-    state_file = tmp_path / "state.yaml"
-    state_file.parent.mkdir(parents=True, exist_ok=True)
-    return state_file
-
-
-@pytest.fixture
 async def heater_controller(
     mock_session: AsyncMock, api_base_url: str
 ) -> EkcoM3:
     """EkcoM3 instance fixture (HTTP backend)."""
-    backend = HttpRegisterBackend(mock_session, api_base_url)
+    backend = HttpCmiBackend(mock_session, api_base_url)
     return EkcoM3(backend=backend)
 
 
@@ -171,16 +155,7 @@ async def heater_controller_with_registers(
     sample_registers: Dict[str, str],
 ) -> EkcoM3:
     """EkcoM3 instance with pre-loaded register data."""
-    backend = HttpRegisterBackend(mock_session, api_base_url)
+    backend = HttpCmiBackend(mock_session, api_base_url)
     controller = EkcoM3(backend=backend)
     controller.from_registers(sample_registers)
     return controller
-
-
-@pytest.fixture
-async def heater_controller_yaml(
-    yaml_backend_state_file: Path,
-) -> EkcoM3:
-    """EkcoM3 instance with YAML backend (for development/mock tests)."""
-    backend = YamlRegisterBackend(state_file=str(yaml_backend_state_file))
-    return EkcoM3(backend=backend)

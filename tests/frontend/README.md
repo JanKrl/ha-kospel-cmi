@@ -15,7 +15,7 @@ npm install
 # 2. Start local Home Assistant container (skip if you already have a container on :8123)
 npm run ha:up
 
-# 3. Bootstrap HA (onboarding, YAML Kospel entry, dashboard-kospel, auth token) & run E2E suite
+# 3. Bootstrap HA (onboarding, HTTP Kospel entry via kospel-sim, dashboard-kospel, auth token) & run E2E suite
 npm test
 ```
 

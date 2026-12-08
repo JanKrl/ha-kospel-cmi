@@ -36,9 +36,14 @@ class _FakeConfigEntryNotReady(_FakeHomeAssistantError):
     """Stand-in for ConfigEntryNotReady (package __init__ imports it)."""
 
 
+class _FakeConfigEntryError(_FakeHomeAssistantError):
+    """Stand-in for ConfigEntryError (package __init__ imports it)."""
+
+
 sys.modules["homeassistant.exceptions"] = SimpleNamespace(
     HomeAssistantError=_FakeHomeAssistantError,
     ConfigEntryNotReady=_FakeConfigEntryNotReady,
+    ConfigEntryError=_FakeConfigEntryError,
 )
 sys.modules["homeassistant.helpers"] = MagicMock()
 sys.modules.setdefault("homeassistant.helpers.aiohttp_client", MagicMock())
