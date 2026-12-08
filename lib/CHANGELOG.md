@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.1](https://github.com/JanKrl/ha-kospel-cmi/compare/lib-v2.2.0...lib-v2.2.1) (2026-12-08)
+
+
+### Code Refactoring
+
+* **lib:** clean up orphaned files, register utils, decoders, and HTTP API errors ([#166](https://github.com/JanKrl/ha-kospel-cmi/issues/166)) ([8cffea7](https://github.com/JanKrl/ha-kospel-cmi/commit/8cffea7bad07e128b45aa4a629359a16ba53e1eb))
+
 ## [2.2.0](https://github.com/JanKrl/ha-kospel-cmi/compare/lib-v2.1.0...lib-v2.2.0) (2026-11-11)
 
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.7.0](https://github.com/JanKrl/ha-kospel-cmi/compare/v1.6.0...v1.7.0) (2026-12-08)
+
+
+### Features
+
+* **ha:** **[Experimental]** add custom Lovelace cards for Kospel schedules (`kospel-program-card`, `kospel-weekday-card`) — UI and configuration may change in future releases ([ea31e07](https://github.com/JanKrl/ha-kospel-cmi/commit/ea31e07645edd59d7bec93d2bcee0c46fac756ff))
+
+
+### Code Refactoring
+
+* **ha:** use shared aiohttp session, clean up constants and diagnostics ([#167](https://github.com/JanKrl/ha-kospel-cmi/issues/167)) ([1dd1c9f](https://github.com/JanKrl/ha-kospel-cmi/commit/1dd1c9f875064b52fcc6ec6cdf27d3277895e906))
+
 ## [1.6.0](https://github.com/JanKrl/ha-kospel-cmi/compare/v1.5.0...v1.6.0) (2026-11-11)
 
 
