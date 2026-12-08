@@ -187,29 +187,31 @@ chore/<short-description>       # e.g. chore/update-ci-uv-version
 
 ### How It Works
 
-Releases are managed automatically by [release-please](https://github.com/googleapis/release-please) via `.github/workflows/release-please.yaml`:
+Releases are handled by `.github/workflows/release-please.yaml` with separate flows for the two packages:
 
-1. You merge PRs to `master` with conventional commit titles.
-2. release-please opens/updates a **Release PR** per package, accumulating unreleased changes.
-3. You merge the Release PR using a **merge commit** when you're ready to ship.
-4. Tags and releases are published automatically:
-   - **Library** (`lib-v*` tag): Published automatically to PyPI via OIDC.
-   - **HA integration** (`v*` tag): Published directly as a GitHub Release (with the Buy Me a Coffee footer automatically appended), triggering HACS notifications for users.
+1. **HA Integration (`ha-kospel-cmi`, managed by [release-please](https://github.com/googleapis/release-please))**:
+   - Merge PRs touching `custom_components/kospel/` to `master` with conventional commit titles.
+   - `release-please` opens/updates a **Release PR**, accumulating unreleased changes in `CHANGELOG.md` and `custom_components/kospel/manifest.json`.
+   - Merge the Release PR via `/merge` (which uses a **merge commit**) when ready to ship → publishes a GitHub Release (`v*` tag with the Buy Me a Coffee footer) and triggers HACS notifications.
+2. **Library (`kospel-cmi-lib`, `lib/`)**:
+   - `lib/` is **not** managed by `release-please` (so `lib-v*` releases don't interfere with HACS or `release-please` baselines).
+   - To release a new library version, bump `version` in `lib/pyproject.toml` and add an entry to `lib/CHANGELOG.md` inside your `(lib)` PR.
+   - Merging that PR to `master` automatically triggers `publish-lib`, which builds the package, publishes it to PyPI via OIDC, and pushes the `lib-v*` git tag.
 
-### Batching Multiple PRs into One Release
+### Batching Multiple HA PRs into One Release
 
-You don't have to merge the Release PR after every single PR. Let it accumulate:
+You don't have to merge the `release-please` Release PR after every single HA PR. Let it accumulate:
 
 - Merge 5 PRs → Release PR shows all 5 changes with a single version bump
-- When you're happy with the batch, merge the Release PR
+- When you're happy with the batch, comment `/merge` on the Release PR
 - Everything ships in one version
 
 ### Monorepo Two-Step Release Protocol (When Library Changes)
 
 Because `ha-kospel-cmi` depends on `kospel-cmi-lib` from PyPI, changes spanning both packages **must be released in two consecutive steps**:
 
-1. **Step 1 — Library PR**: Merge `feat(lib): ...` or `fix(lib): ...` to `master`. Merge the resulting `release-please` PR to publish the new library version to PyPI.
-2. **Step 2 — Integration PR**: Open a separate PR updating `custom_components/kospel/manifest.json` requirements to the newly published PyPI version.
+1. **Step 1 — Library PR**: Bump `version` in `lib/pyproject.toml` and update `lib/CHANGELOG.md` in your `feat(lib): ...` / `fix(lib): ...` PR. Merge to `master` and wait for `publish-lib` to publish the new version to PyPI.
+2. **Step 2 — Integration PR**: Open a separate PR updating `custom_components/kospel/manifest.json` requirements to the newly published PyPI version, then merge it and release via `release-please`.
 
 > [!WARNING]
 > CI runs `Validate Manifest Requirements` (`hassfest`), which strictly validates that the version specified in `manifest.json` exists on PyPI. Updating `manifest.json` before the library package is published on PyPI will break master CI.

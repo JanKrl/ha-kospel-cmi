@@ -9,6 +9,12 @@ Use this skill whenever the user wants to review, merge, verify, or smoke-test a
 
 All heavy lifting is delegated to deterministic helper scripts under `.agents/skills/release_manager/scripts/`. Your job is to **orchestrate** the phases, inspect outputs, enforce hard safety rules, and report results clearly.
 
+> [!IMPORTANT]
+> **Two Distinct Release Flows in This Monorepo:**
+> - **Library (`kospel-cmi-lib` in `lib/`)** is **not** managed by `release-please`. To release a new library version, bump `version = "X.Y.Z"` in `lib/pyproject.toml` and add an entry to `lib/CHANGELOG.md` inside the library PR. Merging that PR to `master` automatically triggers `.github/workflows/release-please.yaml` (`publish-lib` job), which publishes `kospel-cmi-lib` to PyPI and pushes tag `lib-vX.Y.Z`.
+> - **HA Integration (`ha-kospel-cmi` in `custom_components/kospel/`)** **is** managed by `release-please` (`vX.Y.Z` GitHub Releases / HACS). Use Phases 1–6 below for releasing the HA integration.
+> - **Always release `lib/` BEFORE updating `custom_components/kospel/manifest.json`** so `kospel-cmi-lib==X.Y.Z` already exists on PyPI when `Hassfest` runs.
+
 ---
 
 ## Hard Rules
@@ -42,8 +48,8 @@ What this checks:
   ```
 - Inspect the printed changelog and `Closes #...` list:
   - Ensure no accidental `ci:`/`chore:` noise leaked into release notes.
-  - If `lib` was bumped in this PR, confirm `Validate Manifest Requirements` passed (`manifest.json` pins `kospel-cmi-lib==<lib_version>`).
-  - Remember the **Monorepo Two-Step Release Protocol**: if `manifest.json` points to a new `lib` version not yet on PyPI, verify whether `lib` is being released in this same PR (handled by `publish-lib` after merge) or if a separate lib release is required first (`Validate Manifest Requirements` in CI enforces `lib/pyproject.toml` == `manifest.json`).
+  - Confirm `Validate Manifest Requirements` and `Hassfest Validation` passed (`manifest.json` pins a `kospel-cmi-lib==<ver>` that already exists on PyPI and matches `lib/pyproject.toml`).
+  - Remember the **Monorepo Two-Step Release Protocol**: if `custom_components/kospel/` needs a new `lib/` version, the `lib/` PR (with bumped `lib/pyproject.toml` version) must be merged to `master` and published to PyPI **first** before updating `custom_components/kospel/manifest.json`.
 - Present a concise summary to the user and **ask for explicit confirmation** before Phase 2.
 
 ---
@@ -73,9 +79,9 @@ Run:
 
 What this verifies:
 - Watches the latest `release-please.yaml` run on `master` until completion.
-- Reads released versions from `origin/master:.release-please-manifest.json`.
-- **If `kospel-cmi-lib` is referenced / bumped (`lib-v<LIB_VER>`):**
-  - Verifies `https://pypi.org/pypi/kospel-cmi-lib/<LIB_VER>/json` returns HTTP 200 with published distributions.
+- Reads the released HA version from `origin/master:.release-please-manifest.json` and the library version from `origin/master:lib/pyproject.toml`.
+- **For `kospel-cmi-lib` (`lib-v<LIB_VER>`):**
+  - Verifies `https://pypi.org/pypi/kospel-cmi-lib/<HA_REQ_LIB>/json` returns HTTP 200 with published distributions.
   - Verifies git tag `lib-v<LIB_VER>` exists on `origin`.
 - **For the HA integration (`v<HA_VER>`):**
   - Verifies GitHub Release `v<HA_VER>` exists with `isDraft == false` and `isPrerelease == false` (required by HACS).
