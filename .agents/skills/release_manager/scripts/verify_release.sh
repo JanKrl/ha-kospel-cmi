@@ -22,7 +22,7 @@ MANIFEST_JSON=$(git show origin/master:.release-please-manifest.json)
 HA_MANIFEST_JSON=$(git show origin/master:custom_components/kospel/manifest.json)
 
 HA_VER=$(echo "$MANIFEST_JSON" | python3 -c "import json,sys; print(json.load(sys.stdin)['.'])")
-LIB_VER=$(echo "$MANIFEST_JSON" | python3 -c "import json,sys; print(json.load(sys.stdin)['lib'])")
+LIB_VER=$(git show origin/master:lib/pyproject.toml | grep -oP '(?<=^version = ")[^"]+')
 HA_REQ_LIB=$(echo "$HA_MANIFEST_JSON" | python3 -c "import json,re,sys; reqs=json.load(sys.stdin).get('requirements',[]); m=[re.search(r'kospel-cmi-lib==([^\s]+)', r) for r in reqs]; print(next((x.group(1) for x in m if x), ''))")
 HA_JSON_VER=$(echo "$HA_MANIFEST_JSON" | python3 -c "import json,sys; print(json.load(sys.stdin)['version'])")
 

@@ -19,6 +19,12 @@ Because this is a monorepo managed by `release-please`, the PR title is critical
   - Use `(ci)` or `(chore)` for internal/workflow changes so they don't trigger a release. Example: `ci: update workflow`
 - **NEVER** mix `lib` and `ha` changes in the same PR. If a feature requires both, it must be split into two PRs.
 
+## 2a. Library (`lib/`) Versioning Note
+`kospel-cmi-lib` (`lib/`) is **not** managed by `release-please`. If a `(lib)` PR is intended to publish a new library release to PyPI:
+- Bump `version = "X.Y.Z"` in `lib/pyproject.toml` and add release notes to `lib/CHANGELOG.md` inside that PR.
+- Merging the PR to `master` automatically triggers `.github/workflows/release-please.yaml` (`publish-lib`) to publish `kospel-cmi-lib==X.Y.Z` to PyPI and push tag `lib-vX.Y.Z`.
+- Never update `custom_components/kospel/manifest.json` until that PyPI publish completes.
+
 ## 3. Issue Linking
 If this PR addresses an existing issue, you MUST use `Relates to #123` instead of `Fixes #123` in the Motivation section. This prevents GitHub from closing the issue prematurely before the actual release is published.
 

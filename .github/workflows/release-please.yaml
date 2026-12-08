@@ -4,10 +4,12 @@
 # WHEN IT TRIGGERS: Every time code is pushed or merged into the `master` branch.
 # 
 # WHAT IT DOES: 
-#   - Scans commit messages (Conventional Commits) to determine version bumps.
-#   - Automatically opens/updates a "Release PR" containing changelogs.
-#   - If a Release PR is merged, it publishes the GitHub Release (for HACS) and 
-#     publishes `kospel-cmi-lib` to PyPI.
+#   - Runs release-please for the HA integration (`.`): scans commit messages
+#     (Conventional Commits), opens/updates a Release PR with CHANGELOG.md, and
+#     publishes GitHub Releases (`v*` tags) for HACS.
+#   - Independently watches `lib/pyproject.toml` version changes on `master`:
+#     whenever `version` changes, builds and publishes `kospel-cmi-lib` to PyPI
+#     and pushes tag `lib-v<version>`.
 # 
 # WHY IT EXISTS: It completely automates semantic versioning, changelog generation, 
 # and package deployment for the monorepo.
@@ -36,9 +38,6 @@ jobs:
   release-please:
     name: Release Please
     runs-on: ubuntu-latest
-    outputs:
-      lib--release_created: ${{ steps.release.outputs.lib--release_created }}
-      lib--tag_name: ${{ steps.release.outputs.lib--tag_name }}
     steps:
       - uses: googleapis/release-please-action@v5
         id: release
@@ -70,16 +69,14 @@ jobs:
         with:
           fetch-depth: 2
       - id: check
-        env:
-          COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
-          if [[ "$COMMIT_MSG" == *"chore: release"* ]] || [[ "$COMMIT_MSG" == *"chore(master): release"* ]]; then
-            if git diff --name-only HEAD^ HEAD | grep -q "^lib/pyproject\.toml$"; then
-              echo "lib_bumped=true" >> "$GITHUB_OUTPUT"
-            else
-              echo "lib_bumped=false" >> "$GITHUB_OUTPUT"
-            fi
+          OLD_VER=$(git show HEAD^:lib/pyproject.toml 2>/dev/null | grep -oP '(?<=^version = ")[^"]+' || echo "")
+          NEW_VER=$(grep -oP '(?<=^version = ")[^"]+' lib/pyproject.toml || echo "")
+          if [ -n "$NEW_VER" ] && [ "$OLD_VER" != "$NEW_VER" ]; then
+            echo "lib/pyproject.toml version changed: ${OLD_VER:-none} -> ${NEW_VER}"
+            echo "lib_bumped=true" >> "$GITHUB_OUTPUT"
           else
+            echo "lib/pyproject.toml version unchanged (${NEW_VER:-unknown})"
             echo "lib_bumped=false" >> "$GITHUB_OUTPUT"
           fi
 

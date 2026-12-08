@@ -18,6 +18,7 @@ TMP_DIR=$(mktemp -d /tmp/kospel-release-smoke.XXXXXX)
 
 cleanup() {
   echo "Cleaning up container '${CONTAINER_NAME}' and '${TMP_DIR}'..."
+  docker exec "$CONTAINER_NAME" sh -c 'rm -rf /config/* /config/.[!.]* /config/..?*' >/dev/null 2>&1 || true
   docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
   rm -rf "$TMP_DIR"
 }
@@ -132,14 +133,11 @@ req("/api/onboarding/integration", data={"client_id": client_id, "redirect_uri":
 
 # 2. Config flow for kospel (yaml -> ekco_m3). This triggers PyPI install of requirements.
 flow = req("/api/config/config_entries/flow", data={"handler": "kospel"}, token=token)
-step = req(f"/api/config/config_entries/flow/{flow['flow_id']}", data={"setup_mode": "yaml"}, token=token)
+step = req(f"/api/config/config_entries/flow/{flow['flow_id']}", data={"connection_mode": "yaml"}, token=token)
 if step.get("type") == "form":
     step = req(f"/api/config/config_entries/flow/{flow['flow_id']}", data={"device_type": "ekco_m3"}, token=token)
 assert step.get("type") == "create_entry", f"Unexpected flow result: {step}"
 print("Config entry created:", step.get("title"))
-
-# Give entities a moment to settle
-time.sleep(2)
 
 entries = req("/api/config/config_entries/entry", token=token)
 kospel_entries = [e for e in entries if e["domain"] == "kospel"]
@@ -147,9 +145,20 @@ assert len(kospel_entries) == 1 and kospel_entries[0]["state"] == "loaded", f"Ba
 entry_id = kospel_entries[0]["entry_id"]
 print(f"Config entry {entry_id} state: {kospel_entries[0]['state']}")
 
+kospel_entity_ids = set()
+for _ in range(15):
+    rendered = req("/api/template", data={"template": "{{ integration_entities('kospel') | tojson }}"}, token=token)
+    if isinstance(rendered, list) and len(rendered) >= 10:
+        kospel_entity_ids = set(rendered)
+        break
+    time.sleep(1)
+
 states = req("/api/states", token=token)
-kospel_states = [s for s in states if "kospel" in s["entity_id"]]
-assert len(kospel_states) >= 10, f"Too few kospel entities: {len(kospel_states)}"
+kospel_states = [s for s in states if s["entity_id"] in kospel_entity_ids]
+assert len(kospel_states) >= 10, (
+    f"Too few kospel entities ({len(kospel_states)}), ids={sorted(kospel_entity_ids)}, "
+    f"all_states={[s['entity_id'] for s in states]}"
+)
 bad = [s for s in kospel_states if s["state"] in ("unavailable", "unknown")]
 assert not bad, f"Unexpected unavailable/unknown states: {bad}"
 print(f"Entities verified: {len(kospel_states)} active kospel entities, 0 unavailable/unknown.")
