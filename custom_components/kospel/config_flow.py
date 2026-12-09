@@ -22,7 +22,6 @@ from .const import (
     CONF_HEATER_IP,
     CONF_REFRESH_DELAY_AFTER_SET,
     CONF_SERIAL_NUMBER,
-    CONF_SIMULATION_MODE,
     DEFAULT_REFRESH_DELAY_AFTER_SET,
     DEVICE_TYPE_EKCO_M3,
     DEVICE_TYPE_MODELS,
@@ -746,14 +745,12 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_migrate_entry(
         self, hass: HomeAssistant, entry: config_entries.ConfigEntry
     ) -> bool:
-        """Migrate config entry from version 1 or 2 to 3."""
+        """Migrate config entry from version 2 to 3."""
         if entry.version >= 3:
             return True
 
         data = dict(entry.data)
-        if data.get(CONF_BACKEND_TYPE) == "yaml" or data.get(
-            CONF_SIMULATION_MODE, False
-        ):
+        if data.get(CONF_BACKEND_TYPE) == "yaml":
             LOGGER.error(
                 "YAML backend has been discontinued. Remove config entry %s and "
                 "connect via HTTP (or use tools/simulator for local development).",
@@ -762,7 +759,6 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             return False
 
         data.pop(CONF_BACKEND_TYPE, None)
-        data.pop(CONF_SIMULATION_MODE, None)
         hass.config_entries.async_update_entry(entry, data=data, version=3)
         return True
 

@@ -16,7 +16,6 @@ CONF_HEATER_IP = "heater_ip"
 CONF_DEVICE_ID = "device_id"
 CONF_SERIAL_NUMBER = "serial_number"
 CONF_BACKEND_TYPE = "backend_type"  # Deprecated; used for migration only
-CONF_SIMULATION_MODE = "simulation_mode"  # Deprecated; used for migration only
 
 # Device types
 DEVICE_TYPE_EKCO_M3 = "ekco_m3"

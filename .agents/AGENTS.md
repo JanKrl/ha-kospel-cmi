@@ -103,7 +103,7 @@ This integration is a **thin Home Assistant layer** on top of the external [kosp
 | `manifest.json` | HA integration manifest. Declares domain `kospel`, requirements (`aiohttp`, `kospel-cmi-lib`), dependencies (`http`, `network`). |
 | `const.py` | Constants, configuration keys, helper functions (`get_device_info`, `get_device_identifier`, `get_refresh_delay_after_set`). |
 | `coordinator.py` | `KospelDataUpdateCoordinator` — polls heater via `EkcoM3.refresh()`, tracks communication failures with debounce threshold. |
-| `config_flow.py` | Config flow: network scan discovery, manual IP entry (C.MI / ModBus). Options flow for refresh delay. Includes V1/V2→V3 migration. |
+| `config_flow.py` | Config flow: network scan discovery, manual IP entry (C.MI / ModBus). Options flow for refresh delay. Includes V2→V3 migration. |
 | `climate.py` | Main climate entity. HVAC modes: off/heat/auto. Presets: winter/summer/party/vacation. Target temp writable only in heat (manual) mode. |
 | `water_heater.py` | DHW/CWU entity. **Read-only for writes** — displays current/target water temperature and operation mode, but write actions are intentionally no-ops. |
 | `sensor.py` | Temperature sensors (CH, DHW, outside, setpoints), pressure, power (kW→W conversion), valve position, heating mode, max power limit. Contains deprecated `KospelHeatingStatusSensor` (to be removed in v1.0.0). |
@@ -230,7 +230,7 @@ async def async_set_something(self, value) -> None:
 MAC-based auto-discovery via DHCP is **implemented but intentionally hidden** from the UI. The expected Kospel OUI prefix (`70b3d5249`) did not match on a real device. Code is preserved for future re-enabling once OUI matching is verified.
 
 ### Config Entry Migration
-V1/V2→V3 migration strips deprecated `simulation_mode` and `backend_type` from HTTP entries and rejects discontinued YAML entries.
+V2→V3 migration strips deprecated `backend_type` from HTTP entries and rejects discontinued YAML entries.
 
 ### Options Flow
 Single option: `refresh_delay_after_set` (0.5–5.0 seconds, default 1.0).

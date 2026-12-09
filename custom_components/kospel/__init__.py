@@ -21,7 +21,6 @@ from .const import (
     CONF_DEVICE_ID,
     CONF_DEVICE_TYPE,
     CONF_HEATER_IP,
-    CONF_SIMULATION_MODE,
     DEVICE_TYPE_EKCO_M3,
     DEVICE_TYPE_PPE4,
     DOMAIN,
@@ -56,7 +55,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     if (
         entry.data.get(CONF_BACKEND_TYPE) == "yaml"
-        or entry.data.get(CONF_SIMULATION_MODE, False)
         or CONF_HEATER_IP not in entry.data
     ):
         raise ConfigEntryError(

@@ -87,7 +87,6 @@ from custom_components.kospel.const import (
     CONF_HEATER_IP,
     CONF_REFRESH_DELAY_AFTER_SET,
     CONF_SERIAL_NUMBER,
-    CONF_SIMULATION_MODE,
     DEVICE_TYPE_EKCO_M3,
     DEVICE_TYPE_PPE4,
     REFRESH_DELAY_MAX,
@@ -757,7 +756,7 @@ class TestManualMultiDeviceFlow:
 
 
 class TestConfigEntryMigration:
-    """Tests for V1/V2 -> V3 config entry migration."""
+    """Tests for V2 -> V3 config entry migration."""
 
     @pytest.mark.asyncio
     async def test_migrates_v2_http_entry_to_v3(self) -> None:
@@ -783,26 +782,6 @@ class TestConfigEntryMigration:
         assert kwargs["data"][CONF_HEATER_IP] == "192.168.1.50"
 
     @pytest.mark.asyncio
-    async def test_migrates_v1_http_entry_to_v3(self) -> None:
-        """V1 HTTP entry strips simulation_mode and bumps version to 3."""
-        handler = KospelConfigFlowHandler()
-        hass = MagicMock()
-        entry = MagicMock()
-        entry.version = 1
-        entry.entry_id = "e-http-v1"
-        entry.data = {
-            CONF_SIMULATION_MODE: False,
-            CONF_HEATER_IP: "192.168.1.50",
-            CONF_DEVICE_ID: 65,
-        }
-
-        assert await handler.async_migrate_entry(hass, entry) is True
-        _, kwargs = hass.config_entries.async_update_entry.call_args
-        assert kwargs["version"] == 3
-        assert CONF_SIMULATION_MODE not in kwargs["data"]
-        assert kwargs["data"][CONF_HEATER_IP] == "192.168.1.50"
-
-    @pytest.mark.asyncio
     async def test_rejects_v2_yaml_entry_migration(self) -> None:
         """Discontinued V2 YAML entry returns False during migration."""
         handler = KospelConfigFlowHandler()
@@ -814,19 +793,6 @@ class TestConfigEntryMigration:
             CONF_BACKEND_TYPE: "yaml",
             CONF_DEVICE_TYPE: DEVICE_TYPE_EKCO_M3,
         }
-
-        assert await handler.async_migrate_entry(hass, entry) is False
-        hass.config_entries.async_update_entry.assert_not_called()
-
-    @pytest.mark.asyncio
-    async def test_rejects_v1_simulation_entry_migration(self) -> None:
-        """Discontinued V1 simulation_mode=True entry returns False during migration."""
-        handler = KospelConfigFlowHandler()
-        hass = MagicMock()
-        entry = MagicMock()
-        entry.version = 1
-        entry.entry_id = "e-sim-v1"
-        entry.data = {CONF_SIMULATION_MODE: True}
 
         assert await handler.async_migrate_entry(hass, entry) is False
         hass.config_entries.async_update_entry.assert_not_called()
