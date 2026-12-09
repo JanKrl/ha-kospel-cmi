@@ -506,28 +506,11 @@ class TestDiscoverByNetworkScan:
         assert result == [(info, 65), (info, 66)]
 
 
-class TestHttpMethodSelection:
-    """Tests for explicit HTTP connection method selection."""
+class TestConnectionMethodSelection:
+    """Tests for user step connection method routing."""
 
     @pytest.mark.asyncio
-    async def test_http_method_selects_auto_discovery(self) -> None:
-        """Selecting auto_discovery stores method and continues to discover step."""
-        handler = KospelConfigFlowHandler()
-        with patch.object(
-            handler,
-            "async_step_discover",
-            new_callable=AsyncMock,
-            return_value={"type": "discover"},
-        ) as mock_step:
-            result = await handler.async_step_http_method(
-                {"http_method": "auto_discovery"}
-            )
-        assert handler._discovery_method == "auto_discovery"
-        mock_step.assert_awaited_once()
-        assert result == {"type": "discover"}
-
-    @pytest.mark.asyncio
-    async def test_http_method_selects_network_scan(self) -> None:
+    async def test_user_step_selects_network_scan(self) -> None:
         """Selecting network_scan stores method and continues to discover step."""
         handler = KospelConfigFlowHandler()
         with patch.object(
@@ -536,9 +519,7 @@ class TestHttpMethodSelection:
             new_callable=AsyncMock,
             return_value={"type": "discover"},
         ) as mock_step:
-            result = await handler.async_step_http_method(
-                {"http_method": "network_scan"}
-            )
+            result = await handler.async_step_user({"connection_mode": "network_scan"})
         assert handler._discovery_method == "network_scan"
         mock_step.assert_awaited_once()
         assert result == {"type": "discover"}

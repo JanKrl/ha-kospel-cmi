@@ -111,18 +111,6 @@
           "connection_mode": "Metoda"
         }
       },
-      "http_method": {
-        "title": "Sposób połączenia",
-        "description": "Wybierz automatyczne wykrywanie po MAC, pełne skanowanie sieci albo wprowadzenie danych ręcznie.",
-        "data": {
-          "http_method": "Metoda"
-        },
-        "options": {
-          "option_auto_discovery": "Automatyczne wykrywanie (kandydaci po MAC)",
-          "option_network_scan": "Skanowanie sieci (wszystkie podsieci adapterów)",
-          "option_manual": "Wprowadź ręcznie"
-        }
-      },
       "discover": {
         "title": "Skanowanie sieci",
         "description": "Skanowanie urządzeń Kospel. Może to potrwać do minuty.",
@@ -170,14 +158,6 @@
         "description": "Urządzenie pod tym adresem zgłosiło **{detected_model}** (nr seryjny: `{serial_number}`), co nie mogło zostać potwierdzone jako **{selected_model}**. Wybierz, czy chcesz wrócić do konfiguracji, czy wymusić dodanie.",
         "data": {
           "action": "Akcja"
-        }
-      },
-      "http": {
-        "title": "Połączenie z grzejnikiem",
-        "description": "Podaj adres IP grzejnika i identyfikator urządzenia. Adres URL: http://[IP]/api/dev/[ID].",
-        "data": {
-          "heater_ip": "Adres IP grzejnika",
-          "device_id": "Identyfikator urządzenia"
         }
       }
     },

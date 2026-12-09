@@ -111,13 +111,6 @@
           "connection_mode": "Method"
         }
       },
-      "http_method": {
-        "title": "Connection method",
-        "description": "Choose automatic discovery by MAC candidates, full network scan, or manual entry.",
-        "data": {
-          "http_method": "Method"
-        }
-      },
       "discover": {
         "title": "Scanning network",
         "description": "Scanning for Kospel devices. This may take a minute.",
@@ -161,14 +154,6 @@
         "description": "The device at this address reported **{detected_model}** (serial: `{serial_number}`), which could not be confirmed as **{selected_model}**. Choose whether to return to setup or force confirmation.",
         "data": {
           "action": "Action"
-        }
-      },
-      "http": {
-        "title": "Heater connection",
-        "description": "Enter the heater IP address and device ID. URL will be http://[IP]/api/dev/[ID].",
-        "data": {
-          "heater_ip": "Heater IP address",
-          "device_id": "Device ID"
         }
       }
     },

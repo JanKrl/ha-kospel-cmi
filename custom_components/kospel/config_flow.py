@@ -357,28 +357,6 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             return await self.async_step_discover()
         return await self.async_step_manual()
 
-    async def async_step_http_method(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """Handle HTTP connection method selection (legacy step)."""
-        if user_input is None:
-            return self._show_form_compat(
-                step_id="http_method",
-                data_schema=vol.Schema(
-                    {
-                        vol.Required("http_method", default="auto_discovery"): vol.In(
-                            {
-                                "auto_discovery": "Auto discovery",
-                                "network_scan": "Network scan",
-                                "manual": "Manual entry",
-                            }
-                        ),
-                    }
-                ),
-            )
-
-        return await self._async_continue_http_method(user_input["http_method"])
-
     async def _async_run_discovery(self) -> None:
         """Run discovery task and store results for discover_result step."""
         try:
@@ -518,12 +496,6 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 CONF_SERIAL_NUMBER: info.serial_number,
             },
         )
-
-    async def async_step_http(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """Legacy alias for async_step_http_cmi."""
-        return await self.async_step_http_cmi(user_input)
 
     async def async_step_http_cmi(
         self, user_input: dict[str, Any] | None = None
