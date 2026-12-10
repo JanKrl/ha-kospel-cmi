@@ -16,9 +16,15 @@ Use this skill whenever `KospelConfigFlowHandler.VERSION` or config entry schema
 
 ### 1. Prepare Baseline & Network
 
+Always use the latest released integration tag (`v*`, excluding pre-release tags like `v1.7.0-pr*` and library tags `lib-v*`) rather than `master`, since `master` may contain unreleased changes:
+
 ```bash
+git fetch --tags origin
+BASE_TAG=$(git tag --list 'v*' --sort=-v:refname | grep -v '-' | head -n 1)
+echo "Testing migration from baseline tag: $BASE_TAG"
+
 mkdir -p /tmp/ha-kospel-mig-test/ha-config /tmp/ha-kospel-mig-test/baseline
-git archive origin/master custom_components/kospel | tar -x -C /tmp/ha-kospel-mig-test/baseline
+git archive "$BASE_TAG" custom_components/kospel | tar -x -C /tmp/ha-kospel-mig-test/baseline
 docker network create kospel-mig-net
 ```
 
@@ -105,4 +111,5 @@ rm -rf /tmp/ha-kospel-mig-test
 - **`async_migrate_entry` must live at module level in `custom_components/kospel/__init__.py`**, NOT as a method on `KospelConfigFlowHandler` — HA Core ignores migration methods on `ConfigFlow` and fails with `"Migration handler not found"`.
 - **Always use `docker stop`** before inspecting `.storage/core.config_entries`, otherwise recent config entry changes may still be buffered in memory.
 - **`tools/__init__.py` must exist** so `python3 -m tools.simulator` inside `ghcr.io/home-assistant/home-assistant:stable` is not shadowed by `site-packages/tools` in the image.
-- **If `baseline` and current branch require different `kospel-cmi-lib` versions**, extract `origin/master:lib` alongside `baseline` and mount that into the baseline container instead of `$PWD/lib`.
+- **Always start from the latest released `v*` tag, not `master`**, because `master` may already contain unreleased schema/version changes.
+- **If `$BASE_TAG` and current branch require different `kospel-cmi-lib` versions**, extract `"$BASE_TAG":lib` alongside `baseline` and mount that into the baseline container instead of `$PWD/lib`.
