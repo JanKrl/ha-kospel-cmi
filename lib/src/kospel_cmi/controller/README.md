@@ -25,14 +25,14 @@ await controller.set_manual_temperature(22.0)
 
 # Helper methods
 await controller.set_manual_heating(22.0)  # MANUAL mode + temperature
-await controller.set_water_mode(CwuMode.COMFORT)
+await controller.set_water_mode(DhwMode.COMFORT)
 await controller.set_water_comfort_temperature(38.0)
 ```
 
 ## Properties (read-only)
 
 - `heater_mode`, `manual_temperature`, `room_temperature`, `room_setpoint`, `heating_medium_setpoint`, `inlet_temperature`, `outlet_temperature`
-- `cwu_mode`, `cwu_temperature_economy`, `cwu_temperature_comfort`
+- `dhw_mode`, `dhw_temperature_economy`, `dhw_temperature_comfort`
 - `is_water_heater_enabled`, `is_ch_heating_active`, `is_dhw_heating_active`
 - `ch_heating_status`, `dhw_heating_status` (computed)
 - `pressure`, `power` (0b46, delivered kW), `flow`, `valve_position`, etc.
@@ -43,16 +43,16 @@ await controller.set_water_comfort_temperature(38.0)
 - `set_heater_mode(value)` — writes 0b55; if MANUAL also writes 0b32
 - `set_manual_temperature(value)` — writes 0b8d
 - `set_boiler_max_power_index(value)` — writes 0b62 only; firmware updates 0b34
-- `set_room_mode(value)`, `set_cwu_mode(value)`
+- `set_room_mode(value)`, `set_dhw_mode(value)`
 - `set_is_water_heater_enabled(value)`
-- `set_room_temperature_*`, `set_cwu_temperature_*`, etc.
+- `set_room_temperature_*`, `set_dhw_temperature_*`, etc.
 
 ## Helper methods
 
 - `set_manual_heating(temperature)` — MANUAL mode + target temperature
-- `set_water_mode(mode: CwuMode)` — CWU mode (ECONOMY, ANTI_FREEZE, COMFORT)
-- `set_water_comfort_temperature(temperature)` — CWU comfort temp only
-- `set_water_economy_temperature(temperature)` — CWU economy temp only
+- `set_water_mode(mode: DhwMode)` — DHW mode (ECONOMY, ANTI_FREEZE, COMFORT)
+- `set_water_comfort_temperature(temperature)` — DHW comfort temp only
+- `set_water_economy_temperature(temperature)` — DHW economy temp only
 
 ## Refresh modes
 

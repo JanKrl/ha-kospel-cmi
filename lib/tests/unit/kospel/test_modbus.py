@@ -72,6 +72,17 @@ async def test_read_registers_raises_on_http_error() -> None:
 
 
 @pytest.mark.asyncio
+async def test_read_registers_wraps_timeout_as_connection_error() -> None:
+    """read_registers wraps TimeoutError as KospelConnectionError."""
+    with aioresponses.aioresponses() as m:
+        m.get(f"{BASE}/1134/2", exception=TimeoutError("timed out"))
+        async with aiohttp.ClientSession() as session:
+            client = ModbusClient(session, BASE)
+            with pytest.raises(KospelConnectionError):
+                await client.read_registers(1134, 2)
+
+
+@pytest.mark.asyncio
 async def test_write_registers_sends_compact_json_without_whitespace() -> None:
     """write_registers sends compact JSON (no spaces) to POST /api/write."""
     with aioresponses.aioresponses() as m:

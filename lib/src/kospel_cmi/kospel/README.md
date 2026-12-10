@@ -39,10 +39,10 @@ Read multiple registers in a single request.
 
 ## Error Handling
 
-**Network Errors**:
-- Timeout: 5 seconds (configurable)
-- Connection errors: Returns `None` or empty dict
-- HTTP errors: Logged and returns `None`/`False`
+- **Timeout**: 5 seconds (`aiohttp.ClientTimeout(total=5)`)
+- **Network / HTTP / JSON / timeout failures**: Raises `KospelConnectionError`
+- **Device write rejections**: Raises `KospelWriteError`
+- **Missing or invalid register payloads**: Raises `RegisterMissingError` or `RegisterValueInvalidError`
 
 ## Device Discovery
 

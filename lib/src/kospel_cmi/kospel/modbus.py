@@ -15,6 +15,7 @@ import aiohttp
 from ..exceptions import KospelConnectionError, KospelWriteError
 
 logger = logging.getLogger(__name__)
+_DEFAULT_TIMEOUT = aiohttp.ClientTimeout(total=5)
 
 # The firmware emits malformed JSON for empty reads: `...,"res":}}`.
 _RES_RE = re.compile(r'"res"\s*:\s*(\{.*\})\s*\}\s*$')
@@ -106,12 +107,10 @@ class ModbusClient:
             url,
         )
         try:
-            async with session.get(
-                url, timeout=aiohttp.ClientTimeout(total=5)
-            ) as response:
+            async with session.get(url, timeout=_DEFAULT_TIMEOUT) as response:
                 response.raise_for_status()
                 text = await response.text()
-        except aiohttp.ClientError as err:
+        except (aiohttp.ClientError, TimeoutError) as err:
             raise KospelConnectionError(
                 f"HTTP error reading MODBUS registers from {start_register} at {url}"
             ) from err
@@ -134,11 +133,11 @@ class ModbusClient:
                 url,
                 data=payload,
                 headers={"Content-Type": "application/json"},
-                timeout=aiohttp.ClientTimeout(total=5),
+                timeout=_DEFAULT_TIMEOUT,
             ) as response:
                 response.raise_for_status()
                 text = await response.text()
-        except aiohttp.ClientError as err:
+        except (aiohttp.ClientError, TimeoutError) as err:
             raise KospelConnectionError(
                 f"HTTP error writing MODBUS registers to {url}"
             ) from err

@@ -16,6 +16,7 @@ from ..exceptions import (
 from ..registers.utils import reg_to_int, validate_register_hex
 
 logger = logging.getLogger(__name__)
+_DEFAULT_TIMEOUT = aiohttp.ClientTimeout(total=5)
 
 
 @runtime_checkable
@@ -73,10 +74,10 @@ class CmiClient:
         url = f"{self._api_base_url}/{register}/1"
         logger.debug("Reading register %s from %s", register, url)
         try:
-            async with session.get(url, timeout=5) as response:
+            async with session.get(url, timeout=_DEFAULT_TIMEOUT) as response:
                 response.raise_for_status()
                 data = await response.json()
-        except (aiohttp.ClientError, json.JSONDecodeError) as e:
+        except (aiohttp.ClientError, TimeoutError, json.JSONDecodeError) as e:
             raise KospelConnectionError(
                 f"HTTP or JSON error reading register {register} from {url}"
             ) from e
@@ -128,10 +129,10 @@ class CmiClient:
             "Reading %s registers starting from %s from %s", count, start_register, url
         )
         try:
-            async with session.get(url, timeout=5) as response:
+            async with session.get(url, timeout=_DEFAULT_TIMEOUT) as response:
                 response.raise_for_status()
                 data = await response.json()
-        except (aiohttp.ClientError, json.JSONDecodeError) as e:
+        except (aiohttp.ClientError, TimeoutError, json.JSONDecodeError) as e:
             raise KospelConnectionError(
                 f"HTTP or JSON error reading registers from {start_register} at {url}"
             ) from e
@@ -189,10 +190,12 @@ class CmiClient:
             "Writing register %s: %s (%s) to %s", register, hex_value, int_val, url
         )
         try:
-            async with session.post(url, json=hex_value, timeout=5) as response:
+            async with session.post(
+                url, json=hex_value, timeout=_DEFAULT_TIMEOUT
+            ) as response:
                 response.raise_for_status()
                 data = await response.json()
-        except (aiohttp.ClientError, json.JSONDecodeError) as e:
+        except (aiohttp.ClientError, TimeoutError, json.JSONDecodeError) as e:
             raise KospelConnectionError(
                 f"HTTP or JSON error writing register {register} to {url}"
             ) from e

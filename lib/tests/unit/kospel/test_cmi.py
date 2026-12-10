@@ -71,6 +71,17 @@ async def test_read_register_connection_error_wraps() -> None:
 
 
 @pytest.mark.asyncio
+async def test_read_register_timeout_wraps_as_connection_error() -> None:
+    """read_register wraps TimeoutError as KospelConnectionError."""
+    with aioresponses.aioresponses() as m:
+        m.get(f"{BASE}/0b55/1", exception=TimeoutError("timed out"))
+        async with aiohttp.ClientSession() as session:
+            client = CmiClient(session, BASE)
+            with pytest.raises(KospelConnectionError):
+                await client.read_register("0b55")
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("body", "content_type"),
     [

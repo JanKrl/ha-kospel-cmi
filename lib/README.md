@@ -16,7 +16,7 @@ This library provides a Python client for controlling Kospel electric heaters (`
 ## Implemented Features
 
 - Heater mode control (OFF, SUMMER, WINTER, PARTY, VACATION, MANUAL)
-- CWU (water) mode and temperatures (economy, comfort)
+- DHW (domestic hot water) mode and temperatures (economy, comfort)
 - Manual heating temperature
 - Device discovery (CLI `kospel-discover` + Python API)
 - Register scanner and live scanner tools (`kospel-scan-registers`, `kospel-scan-live`)
@@ -176,7 +176,6 @@ Module-specific documentation is co-located with the code (GitHub automatically 
 
 - No authentication (assumes local network access)
 - HTTP only (no HTTPS)
-- Single device config (`kospel_cmi_standard`) — more variants planned for v2
 
 ## Roadmap
 
