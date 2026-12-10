@@ -129,7 +129,7 @@
         "title": "Choose device connection type",
         "description": "Select whether your heater connects via an external C.MI module or built-in Wi-Fi (ModBus).",
         "data": {
-          "backend_family": "Connection type"
+          "connection_family": "Connection type"
         }
       },
       "http_cmi": {

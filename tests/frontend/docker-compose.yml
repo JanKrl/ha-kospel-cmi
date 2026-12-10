@@ -7,10 +7,11 @@ services:
     working_dir: /workspace
     volumes:
       - ../..:/workspace:ro
-    command:
+    entrypoint:
       - python3
       - -m
       - tools.simulator
+    command:
       - --device
       - ekco_m3
       - --host

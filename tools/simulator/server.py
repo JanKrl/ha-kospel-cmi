@@ -286,7 +286,7 @@ def _mount_cmi_routes(app: web.Application, state: SimulatorState) -> None:
 
         try:
             reg = _normalize_cmi_hex(request.match_info["reg"], name="reg")
-            body = await request.json()
+            body = json.loads(await request.text())
             hex_value = _normalize_cmi_hex(body, name=f"value for {reg}")
         except (ValueError, TypeError, json.JSONDecodeError):
             return web.json_response({"status": "1"}, status=400)

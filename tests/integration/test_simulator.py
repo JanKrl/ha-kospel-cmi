@@ -80,11 +80,20 @@ class TestEkcoM3Simulator:
             assert controller.manual_temperature == 23.5
             assert controller.room_setpoint == 23.5
 
-            # Switch to OFF -> reaction clears 0b51 pump/heating bits and 0b46 power
+            # Switch to OFF -> reaction clears pump/heating bits (preserving valve bit 2) and 0b46 power
             await controller.set_heater_mode(HeaterMode.OFF)
             await controller.refresh()
             assert controller.heater_mode == HeaterMode.OFF
             assert controller.power == 0.0
+            assert controller._registers["0b51"] == "0400"
+
+            # Posting non-JSON / plain-text payload to C.MI write endpoint returns 400 (not 500)
+            async with session.post(
+                f"http://{host}/api/dev/65/0b8d",
+                data="not-json",
+                headers={"Content-Type": "text/plain"},
+            ) as resp:
+                assert resp.status == 400
 
     @pytest.mark.asyncio
     async def test_control_endpoints_and_fault_injection(self) -> None:

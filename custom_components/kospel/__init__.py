@@ -97,6 +97,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Migrate config entry from version 2 to 3."""
+    if entry.version >= 3:
+        return True
+
+    data = dict(entry.data)
+    if data.get(CONF_BACKEND_TYPE) == "yaml":
+        _LOGGER.error(
+            "YAML backend has been discontinued. Remove config entry %s and "
+            "connect via HTTP (or use tools/simulator for local development).",
+            entry.entry_id,
+        )
+        return False
+
+    data.pop(CONF_BACKEND_TYPE, None)
+    hass.config_entries.async_update_entry(entry, data=data, version=3)
+    return True
+
+
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a config entry."""
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

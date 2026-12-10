@@ -69,6 +69,9 @@ sys.modules["homeassistant.exceptions"] = SimpleNamespace(
 )
 sys.modules["homeassistant.helpers"] = MagicMock()
 sys.modules.setdefault("homeassistant.helpers.aiohttp_client", MagicMock())
+sys.modules.setdefault("homeassistant.helpers.config_validation", MagicMock())
+sys.modules.setdefault("homeassistant.helpers.device_registry", MagicMock())
+sys.modules.setdefault("homeassistant.helpers.entity_registry", MagicMock())
 sys.modules["homeassistant.helpers.entity"] = MagicMock()
 sys.modules["homeassistant.helpers.entity_platform"] = MagicMock()
 sys.modules["homeassistant.helpers.update_coordinator"] = MagicMock()
@@ -79,6 +82,8 @@ def _device_info(**kwargs):
 
 
 sys.modules["homeassistant.helpers.entity"].DeviceInfo = _device_info
+
+from custom_components.kospel import async_migrate_entry
 
 from custom_components.kospel.const import (
     CONF_BACKEND_TYPE,
@@ -447,6 +452,7 @@ class TestDhcpDiscoveryStep:
     async def test_dhcp_creates_entry_for_single_device(self) -> None:
         """async_step_dhcp probes host and creates entry for single device ID."""
         handler = KospelConfigFlowHandler()
+        handler.hass = MagicMock()
         _DHCP_CANDIDATE_HOSTS.clear()
         info = MagicMock()
         info.device_ids = [65]
@@ -737,12 +743,11 @@ class TestManualMultiDeviceFlow:
 
 
 class TestConfigEntryMigration:
-    """Tests for V2 -> V3 config entry migration."""
+    """Tests for module-level V2 -> V3 config entry migration."""
 
     @pytest.mark.asyncio
     async def test_migrates_v2_http_entry_to_v3(self) -> None:
         """V2 HTTP entry strips backend_type and bumps version to 3."""
-        handler = KospelConfigFlowHandler()
         hass = MagicMock()
         entry = MagicMock()
         entry.version = 2
@@ -755,7 +760,7 @@ class TestConfigEntryMigration:
             CONF_SERIAL_NUMBER: "mi01_1",
         }
 
-        assert await handler.async_migrate_entry(hass, entry) is True
+        assert await async_migrate_entry(hass, entry) is True
         hass.config_entries.async_update_entry.assert_called_once()
         _, kwargs = hass.config_entries.async_update_entry.call_args
         assert kwargs["version"] == 3
@@ -765,7 +770,6 @@ class TestConfigEntryMigration:
     @pytest.mark.asyncio
     async def test_rejects_v2_yaml_entry_migration(self) -> None:
         """Discontinued V2 YAML entry returns False during migration."""
-        handler = KospelConfigFlowHandler()
         hass = MagicMock()
         entry = MagicMock()
         entry.version = 2
@@ -775,5 +779,5 @@ class TestConfigEntryMigration:
             CONF_DEVICE_TYPE: DEVICE_TYPE_EKCO_M3,
         }
 
-        assert await handler.async_migrate_entry(hass, entry) is False
+        assert await async_migrate_entry(hass, entry) is False
         hass.config_entries.async_update_entry.assert_not_called()

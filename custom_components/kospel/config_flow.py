@@ -14,9 +14,9 @@ from homeassistant import config_entries
 from homeassistant.components import network
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResult
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
-    CONF_BACKEND_TYPE,
     CONF_DEVICE_ID,
     CONF_DEVICE_TYPE,
     CONF_HEATER_IP,
@@ -115,8 +115,8 @@ async def validate_http_input(
     heater_ip = data[CONF_HEATER_IP].strip()
     device_id = data[CONF_DEVICE_ID]
 
-    async with aiohttp.ClientSession() as session:
-        info = await probe_device(session, heater_ip)
+    session = async_get_clientsession(hass)
+    info = await probe_device(session, heater_ip)
     if info is None:
         raise CannotConnect()
     if device_id not in info.device_ids:
@@ -137,8 +137,8 @@ async def validate_modbus_input(
     """Validate ModBus HTTP backend input (heater IP)."""
     heater_ip = data[CONF_HEATER_IP].strip()
 
-    async with aiohttp.ClientSession() as session:
-        info = await probe_modbus_device(session, heater_ip)
+    session = async_get_clientsession(hass)
+    info = await probe_modbus_device(session, heater_ip)
     if info is None:
         raise CannotConnect()
 
@@ -270,8 +270,8 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             len(_DHCP_CANDIDATE_HOSTS),
         )
 
-        async with aiohttp.ClientSession() as session:
-            info = await probe_device(session, host)
+        session = async_get_clientsession(self.hass)
+        info = await probe_device(session, host)
         if info is None or not info.device_ids:
             LOGGER.warning("DHCP candidate probe failed for host=%s", host)
             return self.async_abort(reason="cannot_connect")
@@ -363,17 +363,17 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             LOGGER.info("Starting discovery run via method=%s", self._discovery_method)
             all_devices: list[tuple[Any, int]] = []
 
-            async with aiohttp.ClientSession() as session:
-                if self._discovery_method == "network_scan":
-                    all_devices = await asyncio.wait_for(
-                        _discover_by_network_scan(self.hass, session),
-                        timeout=DISCOVERY_TIMEOUT_SECONDS,
-                    )
-                else:
-                    all_devices = await asyncio.wait_for(
-                        _discover_by_kospel_mac(session),
-                        timeout=DISCOVERY_TIMEOUT_SECONDS,
-                    )
+            session = async_get_clientsession(self.hass)
+            if self._discovery_method == "network_scan":
+                all_devices = await asyncio.wait_for(
+                    _discover_by_network_scan(self.hass, session),
+                    timeout=DISCOVERY_TIMEOUT_SECONDS,
+                )
+            else:
+                all_devices = await asyncio.wait_for(
+                    _discover_by_kospel_mac(session),
+                    timeout=DISCOVERY_TIMEOUT_SECONDS,
+                )
 
             self._discovered_devices = all_devices
         except asyncio.TimeoutError:
@@ -713,26 +713,6 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             title=title,
             data=entry_data,
         )
-
-    async def async_migrate_entry(
-        self, hass: HomeAssistant, entry: config_entries.ConfigEntry
-    ) -> bool:
-        """Migrate config entry from version 2 to 3."""
-        if entry.version >= 3:
-            return True
-
-        data = dict(entry.data)
-        if data.get(CONF_BACKEND_TYPE) == "yaml":
-            LOGGER.error(
-                "YAML backend has been discontinued. Remove config entry %s and "
-                "connect via HTTP (or use tools/simulator for local development).",
-                entry.entry_id,
-            )
-            return False
-
-        data.pop(CONF_BACKEND_TYPE, None)
-        hass.config_entries.async_update_entry(entry, data=data, version=3)
-        return True
 
     @staticmethod
     @callback

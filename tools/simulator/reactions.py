@@ -5,11 +5,17 @@ from __future__ import annotations
 _BIT_SUMMER = 1 << 3
 _BIT_WINTER = 1 << 5
 _BIT_MANUAL = 1 << 9
+_MASK_ACTIVE_HEATING = (1 << 0) | (1 << 7) | (1 << 8)  # pump + CH/DHW circuits
 
 
 def _hex_to_u16(hex_value: str) -> int:
     """Parse a 4-char little-endian hex register into an unsigned 16-bit int."""
     return int.from_bytes(bytes.fromhex(hex_value), byteorder="little", signed=False)
+
+
+def _u16_to_hex(value: int) -> str:
+    """Format an unsigned 16-bit int into a 4-char little-endian hex register."""
+    return (value & 0xFFFF).to_bytes(2, byteorder="little", signed=False).hex()
 
 
 def apply_ekcom3_reaction(registers: dict[str, str], reg: str, hex_value: str) -> None:
@@ -18,7 +24,8 @@ def apply_ekcom3_reaction(registers: dict[str, str], reg: str, hex_value: str) -
     - Writing manual temperature (0b8d) while manual flag (bit 9 of 0b55) is active
       updates the active CH room setpoint (0b31).
     - Writing mode flags (0b55) syncs room mode (0b32) to manual (4000) or auto (0000),
-      and clears pump/heating status (0b51) + power (0b46) when switched to OFF.
+      and clears pump/heating bits in 0b51 + power (0b46) when switched to OFF while
+      preserving valve position (bit 2 of 0b51).
     """
     if reg == "0b8d":
         flags = _hex_to_u16(registers.get("0b55", "0000"))
@@ -37,7 +44,8 @@ def apply_ekcom3_reaction(registers: dict[str, str], reg: str, hex_value: str) -
         is_summer = bool(flags & _BIT_SUMMER)
         is_winter = bool(flags & _BIT_WINTER)
         if not is_summer and not is_winter:
-            registers["0b51"] = "0000"
+            status_flags = _hex_to_u16(registers.get("0b51", "0000"))
+            registers["0b51"] = _u16_to_hex(status_flags & ~_MASK_ACTIVE_HEATING)
             registers["0b46"] = "0000"
 
 

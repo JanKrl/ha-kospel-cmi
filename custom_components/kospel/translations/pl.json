@@ -133,7 +133,7 @@
         "title": "Wybierz typ połączenia urządzenia",
         "description": "Wybierz, czy urządzenie łączy się przez zewnętrzny moduł C.MI czy wbudowane Wi-Fi (ModBus).",
         "data": {
-          "backend_family": "Typ połączenia"
+          "connection_family": "Typ połączenia"
         }
       },
       "http_cmi": {
