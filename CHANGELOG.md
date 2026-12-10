@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.0.0](https://github.com/JanKrl/ha-kospel-cmi/compare/v1.7.0...v2.0.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* **lib:** Removed YAML register backends (YamlCmiBackend, YamlModbusBackend, YamlRegisterBackend, simulator.py, modbus_simulator.py), legacy *RegisterBackend aliases, write_flag_bit, kospel.api / kospel.modbus_api modules, and the --yaml CLI option.
+
+### Features
+
+* **ha:** discontinue YAML backend and add local HTTP simulator ([#172](https://github.com/JanKrl/ha-kospel-cmi/issues/172)) ([66e42f7](https://github.com/JanKrl/ha-kospel-cmi/commit/66e42f7169e8b631d365aadbc068bfc27ae270d9))
+* **lib:** replace backends with CmiClient and ModbusClient ([#174](https://github.com/JanKrl/ha-kospel-cmi/issues/174)) ([15c1aae](https://github.com/JanKrl/ha-kospel-cmi/commit/15c1aae01ee7560e23b64682257e6c854a5ff81b))
+
 ## [1.7.0](https://github.com/JanKrl/ha-kospel-cmi/compare/v1.6.0...v1.7.0) (2026-12-08)
 
 
