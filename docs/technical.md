@@ -29,8 +29,7 @@ The integration uses **kospel-cmi-lib** for heater communication. Imports use ab
 
 ```python
 # Correct: Absolute imports from kospel-cmi-lib (installed via manifest requirements)
-from kospel_cmi.controller.device import EkcoM3
-from kospel_cmi.kospel.backend import HttpCmiBackend
+from kospel_cmi import CmiClient, EkcoM3
 from kospel_cmi.registers.enums import HeaterMode
 
 # Device controller: backend only; strict_refresh ensures full register batch (see library)
@@ -67,7 +66,7 @@ custom_components/kospel/
 
 ### Transport
 
-- **HTTP**: Connects over local HTTP to a real heater (`HttpCmiBackend` / `HttpModbusBackend`) or to the local HTTP simulator (`tools/simulator/`). Requires heater host/IP (and device ID for C.MI).
+- **HTTP**: Connects over local HTTP to a real heater (`CmiClient` / `ModbusClient`) or to the local HTTP simulator (`tools/simulator/`). Requires heater host/IP (and device ID for C.MI).
 
 ## Testing
 

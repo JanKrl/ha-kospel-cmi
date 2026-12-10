@@ -7,12 +7,12 @@ from aiohttp.test_utils import TestServer
 import pytest
 
 from kospel_cmi import (
+    CmiClient,
     EkcoM3,
-    HttpCmiBackend,
-    HttpModbusBackend,
     IncompleteRegisterRefreshError,
     KospelConnectionError,
     KospelWriteError,
+    ModbusClient,
     Ppe4,
     probe_cmi_device,
     probe_modbus_device,
@@ -66,7 +66,7 @@ class TestEkcoM3Simulator:
             assert info.device_ids == [65]
 
             controller = EkcoM3(
-                backend=HttpCmiBackend(session, info.api_base_url),
+                backend=CmiClient(session, info.api_base_url),
                 strict_refresh=True,
             )
             await controller.refresh()
@@ -102,7 +102,7 @@ class TestEkcoM3Simulator:
         async with TestServer(app) as server, aiohttp.ClientSession() as session:
             base = str(server.make_url("")).rstrip("/")
             controller = EkcoM3(
-                backend=HttpCmiBackend(session, f"{base}/api/dev/65"),
+                backend=CmiClient(session, f"{base}/api/dev/65"),
                 strict_refresh=True,
             )
             await controller.refresh()
@@ -175,7 +175,7 @@ class TestPpe4Simulator:
             assert info.devices[0].model_name == "PPE.4"
 
             controller = Ppe4(
-                backend=HttpModbusBackend(session, info.api_base_url),
+                backend=ModbusClient(session, info.api_base_url),
                 strict_refresh=True,
             )
             await controller.refresh()

@@ -6,8 +6,7 @@ from unittest.mock import AsyncMock
 
 import aiohttp
 
-from kospel_cmi.controller.device import EkcoM3
-from kospel_cmi.kospel.backend import HttpCmiBackend
+from kospel_cmi import CmiClient, EkcoM3
 
 
 @pytest.fixture
@@ -143,8 +142,8 @@ def sample_registers_off_mode() -> Dict[str, str]:
 async def heater_controller(
     mock_session: AsyncMock, api_base_url: str
 ) -> EkcoM3:
-    """EkcoM3 instance fixture (HTTP backend)."""
-    backend = HttpCmiBackend(mock_session, api_base_url)
+    """EkcoM3 instance fixture (CmiClient)."""
+    backend = CmiClient(mock_session, api_base_url)
     return EkcoM3(backend=backend)
 
 
@@ -155,7 +154,7 @@ async def heater_controller_with_registers(
     sample_registers: Dict[str, str],
 ) -> EkcoM3:
     """EkcoM3 instance with pre-loaded register data."""
-    backend = HttpCmiBackend(mock_session, api_base_url)
+    backend = CmiClient(mock_session, api_base_url)
     controller = EkcoM3(backend=backend)
     controller.from_registers(sample_registers)
     return controller

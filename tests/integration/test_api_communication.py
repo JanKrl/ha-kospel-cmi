@@ -5,9 +5,8 @@ from aioresponses import aioresponses
 
 import aiohttp
 
-from kospel_cmi import KospelConnectionError, RegisterValueInvalidError
+from kospel_cmi import CmiClient, KospelConnectionError, RegisterValueInvalidError
 from kospel_cmi.controller.device import EkcoM3
-from kospel_cmi.kospel.backend import HttpCmiBackend
 from kospel_cmi.registers.enums import HeaterMode
 
 
@@ -39,7 +38,7 @@ class TestEndToEndReadWrite:
             m.post(write_url_32, payload={"status": "0"})
 
             async with aiohttp.ClientSession() as session:
-                backend = HttpCmiBackend(session, api_base_url)
+                backend = CmiClient(session, api_base_url)
                 controller = EkcoM3(backend=backend)
 
                 # Refresh from API
@@ -69,7 +68,7 @@ class TestEndToEndReadWrite:
             m.post(write_url_32, payload={"status": "0"})
 
             async with aiohttp.ClientSession() as session:
-                backend = HttpCmiBackend(session, api_base_url)
+                backend = CmiClient(session, api_base_url)
                 controller = EkcoM3(backend=backend)
                 await controller.refresh()
 
@@ -95,7 +94,7 @@ class TestBatchOperations:
             m.get(read_url, payload={"regs": registers})
 
             async with aiohttp.ClientSession() as session:
-                backend = HttpCmiBackend(session, api_base_url)
+                backend = CmiClient(session, api_base_url)
                 controller = EkcoM3(backend=backend)
 
                 await controller.refresh()
@@ -119,7 +118,7 @@ class TestBatchOperations:
             m.post(write_url_32, payload={"status": "0"})
 
             async with aiohttp.ClientSession() as session:
-                backend = HttpCmiBackend(session, api_base_url)
+                backend = CmiClient(session, api_base_url)
                 controller = EkcoM3(backend=backend)
                 await controller.refresh()
 
@@ -144,7 +143,7 @@ class TestBatchOperations:
             m.post(write_url_8d, payload={"status": "0"})
 
             async with aiohttp.ClientSession() as session:
-                backend = HttpCmiBackend(session, api_base_url)
+                backend = CmiClient(session, api_base_url)
                 controller = EkcoM3(backend=backend)
                 await controller.refresh()
 
@@ -162,7 +161,7 @@ class TestErrorRecovery:
             m.get(read_url, exception=aiohttp.ClientError("Connection error"))
 
             async with aiohttp.ClientSession() as session:
-                backend = HttpCmiBackend(session, api_base_url)
+                backend = CmiClient(session, api_base_url)
                 controller = EkcoM3(backend=backend)
 
                 with pytest.raises(KospelConnectionError):
@@ -185,7 +184,7 @@ class TestErrorRecovery:
             m.post(write_url, exception=aiohttp.ClientError("Write error"))
 
             async with aiohttp.ClientSession() as session:
-                backend = HttpCmiBackend(session, api_base_url)
+                backend = CmiClient(session, api_base_url)
                 controller = EkcoM3(backend=backend)
                 await controller.refresh()
 
@@ -204,7 +203,7 @@ class TestErrorRecovery:
             m.get(read_url, payload={"regs": invalid_registers})
 
             async with aiohttp.ClientSession() as session:
-                backend = HttpCmiBackend(session, api_base_url)
+                backend = CmiClient(session, api_base_url)
                 controller = EkcoM3(backend=backend)
 
                 with pytest.raises(RegisterValueInvalidError):
@@ -229,7 +228,7 @@ class TestErrorRecovery:
             m.post(write_url_8d, exception=aiohttp.ClientError("Write error"))
 
             async with aiohttp.ClientSession() as session:
-                backend = HttpCmiBackend(session, api_base_url)
+                backend = CmiClient(session, api_base_url)
                 controller = EkcoM3(backend=backend)
                 await controller.refresh()
 
@@ -255,7 +254,7 @@ class TestRegisterCaching:
             m.post(write_url_55, payload={"status": "0"})
 
             async with aiohttp.ClientSession() as session:
-                backend = HttpCmiBackend(session, api_base_url)
+                backend = CmiClient(session, api_base_url)
                 controller = EkcoM3(backend=backend)
                 await controller.refresh()
 
@@ -278,7 +277,7 @@ class TestRegisterCaching:
             m.get(read_url, payload={"regs": new_registers})
 
             async with aiohttp.ClientSession() as session:
-                backend = HttpCmiBackend(session, api_base_url)
+                backend = CmiClient(session, api_base_url)
                 controller = EkcoM3(backend=backend)
 
                 await controller.refresh()
@@ -305,7 +304,7 @@ class TestRegisterCaching:
             m.post(write_url_55, payload={"status": "0"})
 
             async with aiohttp.ClientSession() as session:
-                backend = HttpCmiBackend(session, api_base_url)
+                backend = CmiClient(session, api_base_url)
                 controller = EkcoM3(backend=backend)
                 await controller.refresh()
 
