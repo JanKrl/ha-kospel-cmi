@@ -3,25 +3,23 @@
 
 Python client for Kospel electric heaters via local HTTP API (both C.MI gateway modules and built-in Wi-Fi ModBus-over-HTTP devices).
 
-This library provides a Python client for controlling Kospel electric heaters (`EKCO.M3` via C.MI module and `PPE.4` instantaneous water heater via built-in Wi-Fi) over their local HTTP API. It is designed for integration with Home Assistant and other automation systems, and supports device discovery, register-based control, and offline development with a YAML simulator.
+This library provides a Python client for controlling Kospel electric heaters (`EKCO.M3` via C.MI module and `PPE.4` instantaneous water heater via built-in Wi-Fi) over their local HTTP API. It is designed for integration with Home Assistant and other automation systems, supporting device discovery and register-based control.
 
 ## Features
 
 - **Async-first**: Built on `asyncio` and `aiohttp` for non-blocking I/O
 - **Type-safe**: Strict type hinting and `KospelController` / `WaterHeaterController` protocols
-- **Multi-device support**: Explicit controllers for `EkcoM3` (`CmiBackend`) and `Ppe4` (`ModbusBackend`)
-- **Simulator-capable**: Full YAML simulator for both C.MI and ModBus devices (no hardware required)
-- **Protocol-based**: Controller, encoder, and backend interfaces via Python `Protocol` types
+- **Multi-device support**: Explicit controllers for `EkcoM3` (`CmiClient`) and `Ppe4` (`ModbusClient`)
+- **Protocol-based**: Controller, encoder, and HTTP client interfaces via Python `Protocol` types
 - **Device discovery**: `probe_device()` and `discover_devices()` to find both C.MI and ModBus Kospel devices on the network
 
 ## Implemented Features
 
 - Heater mode control (OFF, SUMMER, WINTER, PARTY, VACATION, MANUAL)
-- CWU (water) mode and temperatures (economy, comfort)
+- DHW (domestic hot water) mode and temperatures (economy, comfort)
 - Manual heating temperature
 - Device discovery (CLI `kospel-discover` + Python API)
 - Register scanner and live scanner tools (`kospel-scan-registers`, `kospel-scan-live`)
-- YAML backend for offline testing (no hardware required)
 
 ## Installation
 
@@ -37,29 +35,27 @@ pip install kospel-cmi-lib
 
 1. **Install**: `uv add kospel-cmi-lib` or `pip install kospel-cmi-lib`
 2. **Discover device**: Run `kospel-discover` or use `probe_device(session, "192.168.x.x")` to get `api_base_url`
-3. **Connect and read**: Create `EkcoM3` with `HttpRegisterBackend(session, api_base_url)` and call `refresh()`
+3. **Connect and read**: Create `EkcoM3` with `CmiClient(session, api_base_url)` and call `refresh()`
 
 ## Usage
 
-Create a register backend (HTTP or YAML) and pass it to `EkcoM3`.
-When using `HttpRegisterBackend`, call `aclose()` or use the controller as an
-async context manager to release the HTTP session when done.
+Create an HTTP client (`CmiClient` or `ModbusClient`) and pass it to `EkcoM3` or `Ppe4`.
+Call `aclose()` or use the controller as an async context manager to release the HTTP session when done.
 
 **Recommended: async context manager** (resources released automatically):
 
 ```python
 import asyncio
 import aiohttp
-from kospel_cmi.controller.device import EkcoM3
-from kospel_cmi.kospel.backend import HttpRegisterBackend, YamlRegisterBackend
+from kospel_cmi import CmiClient, EkcoM3
 from kospel_cmi.registers.enums import HeaterMode
 
 
 async def main() -> None:
     api_base_url = "http://192.168.1.1/api/dev/65"  # Replace with your heater URL
     async with aiohttp.ClientSession() as session:
-        backend = HttpRegisterBackend(session, api_base_url)
-        async with EkcoM3(backend=backend) as controller:
+        client = CmiClient(session, api_base_url)
+        async with EkcoM3(backend=client) as controller:
             await controller.refresh()
             print(controller.heater_mode)  # Read property
             await controller.set_heater_mode(HeaterMode.MANUAL)  # Write immediately
@@ -72,20 +68,12 @@ asyncio.run(main())
 **Alternative: explicit `aclose()`** (for long-lived integrations):
 
 ```python
-controller = EkcoM3(backend=HttpRegisterBackend(session, api_base_url))
+controller = EkcoM3(backend=CmiClient(session, api_base_url))
 try:
     await controller.refresh()
     # ... use controller ...
 finally:
     await controller.aclose()
-```
-
-For offline development or tests, use the YAML backend (no HTTP, no close needed):
-
-```python
-backend = YamlRegisterBackend(state_file="/path/to/state.yaml")
-controller = EkcoM3(backend=backend)
-await controller.refresh()
 ```
 
 ### Device Discovery
@@ -118,14 +106,13 @@ async with aiohttp.ClientSession() as session:
 ```python
 import asyncio
 import aiohttp
-from kospel_cmi.controller.device import EkcoM3
-from kospel_cmi.kospel.backend import HttpRegisterBackend
-from kospel_cmi.registers.enums import CwuMode, HeaterMode
+from kospel_cmi import CmiClient, EkcoM3
+from kospel_cmi.registers.enums import DhwMode, HeaterMode
 
 async def main():
     async with aiohttp.ClientSession() as session:
-        backend = HttpRegisterBackend(session, "http://192.168.1.1/api/dev/65")
-        async with EkcoM3(backend=backend) as controller:
+        client = CmiClient(session, "http://192.168.1.1/api/dev/65")
+        async with EkcoM3(backend=client) as controller:
             await controller.refresh()
 
             # Manual heating: mode + temperature in one call (recommended)
@@ -136,7 +123,7 @@ async def main():
             await controller.set_manual_temperature(22.0)
 
             # Water: set mode and temperature separately
-            await controller.set_water_mode(CwuMode.COMFORT)
+            await controller.set_water_mode(DhwMode.COMFORT)
             await controller.set_water_comfort_temperature(38.0)
             await controller.set_water_economy_temperature(35.0)
 
@@ -148,12 +135,12 @@ asyncio.run(main())
 ```python
 import asyncio
 import aiohttp
-from kospel_cmi import Ppe4, HttpModbusBackend
+from kospel_cmi import ModbusClient, Ppe4
 
 async def main() -> None:
     async with aiohttp.ClientSession() as session:
-        backend = HttpModbusBackend(session, "http://192.168.1.36/api")
-        async with Ppe4(backend=backend) as controller:
+        client = ModbusClient(session, "http://192.168.1.36/api")
+        async with Ppe4(backend=client) as controller:
             await controller.refresh()
             print(controller.outlet_temperature, controller.target_temperature)
             # Switch to manual mode and set target temperature to 45.0 °C
@@ -189,7 +176,6 @@ Module-specific documentation is co-located with the code (GitHub automatically 
 
 - No authentication (assumes local network access)
 - HTTP only (no HTTPS)
-- Single device config (`kospel_cmi_standard`) — more variants planned for v2
 
 ## Roadmap
 

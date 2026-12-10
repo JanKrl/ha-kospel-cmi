@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.0.0](https://github.com/JanKrl/ha-kospel-cmi/compare/lib-v2.2.1...lib-v3.0.0) (2026-12-10)
+
+### ⚠ BREAKING CHANGES
+
+* **lib:** Discontinued the YAML register backend (`YamlCmiBackend`, `YamlModbusBackend`, `YamlRegisterBackend`, `kospel_cmi.kospel.simulator`, `kospel_cmi.kospel.modbus_simulator`) and removed `--yaml` from `kospel-scan-registers` / `kospel-scan-live`.
+* **lib:** Removed legacy `*RegisterBackend` aliases (`RegisterBackend`, `HttpRegisterBackend`) and unused `write_flag_bit`.
+* **lib:** Replaced `kospel_cmi.kospel.api` / `modbus_api` / `backend` transport wrappers with protocol-scoped HTTP clients `CmiClient` / `CmiClientProtocol` (`kospel_cmi.kospel.cmi`) and `ModbusClient` / `ModbusClientProtocol` (`kospel_cmi.kospel.modbus`). Temporary `HttpCmiBackend` and `HttpModbusBackend` aliases remain in `kospel_cmi` / `kospel_cmi.kospel.backend` during transition.
+
 ## [2.2.1](https://github.com/JanKrl/ha-kospel-cmi/compare/lib-v2.2.0...lib-v2.2.1) (2026-12-08)
 
 

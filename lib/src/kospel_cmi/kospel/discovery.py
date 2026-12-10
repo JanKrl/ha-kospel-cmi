@@ -16,7 +16,7 @@ from urllib.parse import urlparse
 import aiohttp
 from pydantic import BaseModel
 
-from .modbus_api import parse_modbus_read_response
+from .modbus import parse_modbus_read_response
 
 logger = logging.getLogger(__name__)
 

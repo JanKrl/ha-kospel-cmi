@@ -39,10 +39,10 @@ Read multiple registers in a single request.
 
 ## Error Handling
 
-**Network Errors**:
-- Timeout: 5 seconds (configurable)
-- Connection errors: Returns `None` or empty dict
-- HTTP errors: Logged and returns `None`/`False`
+- **Timeout**: 5 seconds (`aiohttp.ClientTimeout(total=5)`)
+- **Network / HTTP / JSON / timeout failures**: Raises `KospelConnectionError`
+- **Device write rejections**: Raises `KospelWriteError`
+- **Missing or invalid register payloads**: Raises `RegisterMissingError` or `RegisterValueInvalidError`
 
 ## Device Discovery
 
@@ -81,8 +81,8 @@ async with aiohttp.ClientSession() as session:
 ## Implementation
 
 The HTTP API is implemented in:
-- `api.py` - Low-level HTTP functions (`read_register`, `read_registers`, `write_register`)
-- `backend.py` - `HttpRegisterBackend` class that implements the `RegisterBackend` protocol
+- `cmi.py` - `CmiClient` and `CmiClientProtocol` for C.MI hex-register HTTP communication
+- `modbus.py` - `ModbusClient` and `ModbusClientProtocol` for MODBUS-over-HTTP communication
 - `discovery.py` - Device probe and network discovery (`probe_device`, `discover_devices`)
 
 ## References

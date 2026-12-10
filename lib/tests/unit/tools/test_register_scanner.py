@@ -192,31 +192,3 @@ class TestWriteScanResult:
             content = await f.read()
         parsed = yaml.safe_load(content)
         assert parsed["registers"]["0b55"]["hex"] == "d700"
-
-
-@pytest.fixture
-def yaml_state_with_registers(tmp_path: Path) -> Path:
-    """Create YAML state file with register data for YamlRegisterBackend tests."""
-    state_file = tmp_path / "state.yaml"
-    state_file.write_text('"0b31": "e100"\n"0b4e": "f401"\n')
-    return state_file
-
-
-class TestRegisterScannerWithYamlBackend:
-    """Integration-style tests with YamlRegisterBackend (no network)."""
-
-    @pytest.mark.asyncio
-    async def test_scan_with_yaml_backend(
-        self, yaml_state_with_registers: Path
-    ) -> None:
-        """scan_register_range works with YamlRegisterBackend."""
-        from kospel_cmi.kospel.backend import YamlRegisterBackend
-
-        backend = YamlRegisterBackend(state_file=str(yaml_state_with_registers))
-        result = await scan_register_range(backend, "0b00", 256)
-        assert result.count == 256
-        reg_31 = next(r for r in result.registers if r.register == "0b31")
-        assert reg_31.hex == "e100"
-        assert reg_31.scaled_x10 == 22.5
-        reg_4e = next(r for r in result.registers if r.register == "0b4e")
-        assert reg_4e.scaled_x100 == 5.0

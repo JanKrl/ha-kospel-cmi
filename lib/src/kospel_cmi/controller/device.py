@@ -12,7 +12,7 @@ from ..exceptions import (
     IncompleteRegisterRefreshError,
     RegisterMissingError,
 )
-from ..kospel.backend import RegisterBackend, write_registers_sequential
+from ..kospel.cmi import CmiClientProtocol, write_registers_sequential
 from ..registers.decoders import (
     decode_heater_mode,
     decode_map,
@@ -108,14 +108,14 @@ class EkcoM3:
 
     def __init__(
         self,
-        backend: RegisterBackend,
+        backend: CmiClientProtocol,
         *,
         strict_refresh: bool = False,
     ) -> None:
-        """Initialize with a register backend.
+        """Initialize with a C.MI HTTP client.
 
         Args:
-            backend: Backend used for register read/write.
+            backend: C.MI client used for register read/write.
             strict_refresh: If True, ``refresh()`` requires every address in
                 ``REQUIRED_REGISTERS`` in the batch response; otherwise it raises
                 ``IncompleteRegisterRefreshError`` and leaves the cache unchanged.
@@ -165,7 +165,7 @@ class EkcoM3:
         Raises:
             IncompleteRegisterRefreshError: If ``strict_refresh`` is True and the
                 batch response is missing required addresses.
-            Exceptions from ``RegisterBackend.read_registers`` (transport errors or
+            Exceptions from ``CmiClientProtocol.read_registers`` (transport errors or
                 invalid hex from the device).
         """
         logger.info("Refreshing heater settings from backend")

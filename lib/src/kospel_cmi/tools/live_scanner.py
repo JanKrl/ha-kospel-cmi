@@ -15,7 +15,7 @@ from typing import Optional
 import aiofiles
 import yaml
 
-from ..kospel.backend import RegisterBackend
+from ..kospel.cmi import CmiClientProtocol
 from ..registers.utils import int_to_reg_address, reg_address_to_int
 from .cli_common import (
     add_backend_arguments,
@@ -148,7 +148,7 @@ def serialize_changes(
 
 
 async def run_live_scan(
-    backend: RegisterBackend,
+    backend: CmiClientProtocol,
     start_register: str,
     count: int,
     interval: float,
@@ -159,7 +159,7 @@ async def run_live_scan(
     Run live scan loop: initial scan, then poll and output changes.
 
     Args:
-        backend: RegisterBackend for reading.
+        backend: CmiClientProtocol for reading.
         start_register: Starting register address.
         count: Number of registers to scan.
         interval: Poll interval in seconds.

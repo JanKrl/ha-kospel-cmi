@@ -9,7 +9,7 @@ from ..exceptions import (
     IncompleteRegisterRefreshError,
     RegisterMissingError,
 )
-from ..kospel.backend import ModbusBackend
+from ..kospel.modbus import ModbusClientProtocol
 from ..registers.enums import HeatingStatus
 
 logger = logging.getLogger(__name__)
@@ -75,7 +75,7 @@ class Ppe4:
 
     def __init__(
         self,
-        backend: ModbusBackend,
+        backend: ModbusClientProtocol,
         *,
         strict_refresh: bool = False,
     ) -> None:
