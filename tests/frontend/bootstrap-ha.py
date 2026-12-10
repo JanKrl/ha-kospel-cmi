@@ -4,7 +4,7 @@
 - Waits for Home Assistant HTTP API on HA_URL (default: http://127.0.0.1:8123).
 - Auto-completes first-run onboarding if running against a fresh container.
 - Mints a fresh 1-hour owner access token into tests/frontend/.ha-token.
-- Ensures a YAML-mode Kospel EKCO.M3 config entry is configured.
+- Ensures an HTTP Kospel EKCO.M3 config entry pointing at the local simulator is configured.
 - Ensures the `dashboard-kospel` Sections dashboard exists with both custom cards.
 """
 
@@ -22,6 +22,7 @@ import aiohttp
 HERE = Path(__file__).resolve().parent
 TOKEN_FILE = HERE / ".ha-token"
 HA_URL = os.environ.get("HA_URL", "http://127.0.0.1:8123").rstrip("/")
+SIM_HOST = os.environ.get("KOSPEL_SIM_HOST", "kospel-sim:8080")
 DASHBOARD_URL_PATH = "dashboard-kospel"
 
 DASHBOARD_CONFIG: dict[str, Any] = {
@@ -150,7 +151,7 @@ async def _ensure_onboarded(session: aiohttp.ClientSession) -> str | None:
     return token
 
 
-async def _ensure_kospel_yaml_entry(
+async def _ensure_kospel_http_entry(
     session: aiohttp.ClientSession, headers: dict[str, str]
 ) -> None:
     async with session.get(
@@ -171,21 +172,34 @@ async def _ensure_kospel_yaml_entry(
         flow = await resp.json()
 
     flow_id = flow["flow_id"]
-    # Step 1: select yaml setup mode; Step 2 (if prompted): select ekco_m3 device
+    # Step 1: manual connection mode; Step 2: C.MI family; Step 3: simulator host:port
     async with session.post(
         f"{HA_URL}/api/config/config_entries/flow/{flow_id}",
         headers=headers,
-        json={"setup_mode": "yaml"},
+        json={"connection_mode": "manual"},
     ) as resp:
-        step = await resp.json()
+        resp.raise_for_status()
 
-    if step.get("type") == "form":
-        async with session.post(
-            f"{HA_URL}/api/config/config_entries/flow/{flow_id}",
-            headers=headers,
-            json={"device_type": "ekco_m3"},
-        ) as resp:
-            resp.raise_for_status()
+    async with session.post(
+        f"{HA_URL}/api/config/config_entries/flow/{flow_id}",
+        headers=headers,
+        json={"connection_family": "cmi"},
+    ) as resp:
+        resp.raise_for_status()
+
+    async with session.post(
+        f"{HA_URL}/api/config/config_entries/flow/{flow_id}",
+        headers=headers,
+        json={
+            "heater_ip": SIM_HOST,
+            "device_id": 65,
+            "device_type": "ekco_m3",
+        },
+    ) as resp:
+        resp.raise_for_status()
+        result = await resp.json()
+        if result.get("type") != "create_entry":
+            raise RuntimeError(f"Config flow did not create entry: {result}")
 
 
 async def _ensure_kospel_dashboard(
@@ -243,7 +257,7 @@ async def main() -> None:
             token = _mint_token_via_docker(container)
 
         headers = {"Authorization": f"Bearer {token}"}
-        await _ensure_kospel_yaml_entry(session, headers)
+        await _ensure_kospel_http_entry(session, headers)
         await _ensure_kospel_dashboard(session, token)
 
     TOKEN_FILE.write_text(token, encoding="utf-8")

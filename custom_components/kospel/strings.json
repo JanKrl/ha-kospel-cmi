@@ -106,16 +106,9 @@
     "step": {
       "user": {
         "title": "Choose connection method",
-        "description": "Select network scan, manual entry, or YAML mode for development.",
+        "description": "Select network scan or manual entry.",
         "data": {
           "connection_mode": "Method"
-        }
-      },
-      "http_method": {
-        "title": "Connection method",
-        "description": "Choose automatic discovery by MAC candidates, full network scan, or manual entry.",
-        "data": {
-          "http_method": "Method"
         }
       },
       "discover": {
@@ -136,7 +129,7 @@
         "title": "Choose device connection type",
         "description": "Select whether your heater connects via an external C.MI module or built-in Wi-Fi (ModBus).",
         "data": {
-          "backend_family": "Connection type"
+          "connection_family": "Connection type"
         }
       },
       "http_cmi": {
@@ -161,21 +154,6 @@
         "description": "The device at this address reported **{detected_model}** (serial: `{serial_number}`), which could not be confirmed as **{selected_model}**. Choose whether to return to setup or force confirmation.",
         "data": {
           "action": "Action"
-        }
-      },
-      "yaml": {
-        "title": "YAML development mode",
-        "description": "Select the simulated Kospel device model.",
-        "data": {
-          "device_type": "Simulated device model"
-        }
-      },
-      "http": {
-        "title": "Heater connection",
-        "description": "Enter the heater IP address and device ID. URL will be http://[IP]/api/dev/[ID].",
-        "data": {
-          "heater_ip": "Heater IP address",
-          "device_id": "Device ID"
         }
       }
     },

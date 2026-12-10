@@ -106,21 +106,9 @@
     "step": {
       "user": {
         "title": "Wybierz metodę połączenia",
-        "description": "Wybierz skanowanie sieci, ręczne wprowadzenie albo tryb YAML do rozwoju.",
+        "description": "Wybierz skanowanie sieci albo ręczne wprowadzenie danych.",
         "data": {
           "connection_mode": "Metoda"
-        }
-      },
-      "http_method": {
-        "title": "Sposób połączenia",
-        "description": "Wybierz automatyczne wykrywanie po MAC, pełne skanowanie sieci albo wprowadzenie danych ręcznie.",
-        "data": {
-          "http_method": "Metoda"
-        },
-        "options": {
-          "option_auto_discovery": "Automatyczne wykrywanie (kandydaci po MAC)",
-          "option_network_scan": "Skanowanie sieci (wszystkie podsieci adapterów)",
-          "option_manual": "Wprowadź ręcznie"
         }
       },
       "discover": {
@@ -128,10 +116,6 @@
         "description": "Skanowanie urządzeń Kospel. Może to potrwać do minuty.",
         "data": {
           "action": "Akcja"
-        },
-        "options": {
-          "option_retry": "Skanuj ponownie",
-          "option_manual": "Wprowadź ręcznie"
         }
       },
       "select_device": {
@@ -145,7 +129,7 @@
         "title": "Wybierz typ połączenia urządzenia",
         "description": "Wybierz, czy urządzenie łączy się przez zewnętrzny moduł C.MI czy wbudowane Wi-Fi (ModBus).",
         "data": {
-          "backend_family": "Typ połączenia"
+          "connection_family": "Typ połączenia"
         }
       },
       "http_cmi": {
@@ -171,28 +155,10 @@
         "data": {
           "action": "Akcja"
         }
-      },
-      "yaml": {
-        "title": "Tryb deweloperski YAML",
-        "description": "Wybierz symulowany model urządzenia Kospel.",
-        "data": {
-          "device_type": "Symulowany model urządzenia"
-        }
-      },
-      "http": {
-        "title": "Połączenie z grzejnikiem",
-        "description": "Podaj adres IP grzejnika i identyfikator urządzenia. Adres URL: http://[IP]/api/dev/[ID].",
-        "data": {
-          "heater_ip": "Adres IP grzejnika",
-          "device_id": "Identyfikator urządzenia"
-        }
       }
     },
     "progress": {
-      "discover": {
-        "title": "Skanowanie sieci",
-        "description": "Wyszukiwanie urządzeń Kospel w sieci. Może to potrwać do minuty."
-      }
+      "discover": "Wyszukiwanie urządzeń Kospel w sieci. Może to potrwać do minuty."
     },
     "error": {
       "cannot_connect": "Nie udało się połączyć z grzejnikiem",
@@ -204,15 +170,15 @@
     "abort": {
       "already_configured": "Integracja jest już skonfigurowana",
       "not_kospel_device": "Wykryte urządzenie nie pasuje do sygnatury DHCP Kospel"
-    },
-    "options": {
-      "step": {
-        "init": {
-          "title": "Opcje integracji",
-          "description": "Grzejniki Kospel mogą potrzebować czasu na zapis zmian. Jeśli interfejs wraca do poprzedniej wartości po przełączeniu trybów, zwiększ to opóźnienie.",
-          "data": {
-            "refresh_delay_after_set": "Opóźnienie odświeżenia po zmianie (sekundy)"
-          }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opcje integracji",
+        "description": "Grzejniki Kospel mogą potrzebować czasu na zapis zmian. Jeśli interfejs wraca do poprzedniej wartości po przełączeniu trybów, zwiększ to opóźnienie.",
+        "data": {
+          "refresh_delay_after_set": "Opóźnienie odświeżenia po zmianie (sekundy)"
         }
       }
     }

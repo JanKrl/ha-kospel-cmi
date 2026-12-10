@@ -1,7 +1,6 @@
 """The Kospel Heater integration."""
 
 import logging
-from pathlib import Path
 from typing import Any
 
 from kospel_cmi import (
@@ -10,18 +9,14 @@ from kospel_cmi import (
     HttpModbusBackend,
     KospelController,
     Ppe4,
-    YamlCmiBackend,
-    YamlModbusBackend,
 )
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
-    BACKEND_TYPE_HTTP,
-    BACKEND_TYPE_YAML,
     CONF_BACKEND_TYPE,
     CONF_DEVICE_ID,
     CONF_DEVICE_TYPE,
@@ -29,7 +24,6 @@ from .const import (
     DEVICE_TYPE_EKCO_M3,
     DEVICE_TYPE_PPE4,
     DOMAIN,
-    get_yaml_state_file_path,
 )
 from .coordinator import KospelDataUpdateCoordinator
 from .lovelace import async_setup_frontend
@@ -59,41 +53,33 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Kospel from a config entry."""
     hass.data.setdefault(DOMAIN, {})
 
-    backend_type = entry.data.get(CONF_BACKEND_TYPE, BACKEND_TYPE_HTTP)
+    if (
+        entry.data.get(CONF_BACKEND_TYPE) == "yaml"
+        or CONF_HEATER_IP not in entry.data
+    ):
+        raise ConfigEntryError(
+            "YAML backend has been discontinued. Remove this config entry and "
+            "connect via HTTP (or use tools/simulator for local development)."
+        )
+
     device_type = entry.data.get(CONF_DEVICE_TYPE, DEVICE_TYPE_EKCO_M3)
+    heater_ip = entry.data[CONF_HEATER_IP]
+    session = async_get_clientsession(hass)
     heater_controller: KospelController
 
-    if backend_type == BACKEND_TYPE_YAML:
-        integration_dir = Path(__file__).resolve().parent
-        state_file_path = get_yaml_state_file_path(integration_dir, device_type)
-        state_file_path.parent.mkdir(parents=True, exist_ok=True)
-        _LOGGER.info(
-            "Kospel integration using YAML backend (%s): %s",
-            device_type,
-            state_file_path,
+    if device_type == DEVICE_TYPE_PPE4:
+        api_base_url = f"http://{heater_ip}/api"
+        backend_modbus_http = HttpModbusBackend(session, api_base_url)
+        heater_controller = Ppe4(
+            backend=backend_modbus_http, strict_refresh=True
         )
-        if device_type == DEVICE_TYPE_PPE4:
-            backend_modbus = YamlModbusBackend(state_file=str(state_file_path))
-            heater_controller = Ppe4(backend=backend_modbus, strict_refresh=True)
-        else:
-            backend_cmi = YamlCmiBackend(state_file=str(state_file_path))
-            heater_controller = EkcoM3(backend=backend_cmi, strict_refresh=True)
     else:
-        heater_ip = entry.data[CONF_HEATER_IP]
-        session = async_get_clientsession(hass)
-        if device_type == DEVICE_TYPE_PPE4:
-            api_base_url = f"http://{heater_ip}/api"
-            backend_modbus_http = HttpModbusBackend(session, api_base_url)
-            heater_controller = Ppe4(
-                backend=backend_modbus_http, strict_refresh=True
-            )
-        else:
-            device_id = entry.data[CONF_DEVICE_ID]
-            api_base_url = f"http://{heater_ip}/api/dev/{device_id}"
-            backend_cmi_http = HttpCmiBackend(session, api_base_url)
-            heater_controller = EkcoM3(
-                backend=backend_cmi_http, strict_refresh=True
-            )
+        device_id = entry.data[CONF_DEVICE_ID]
+        api_base_url = f"http://{heater_ip}/api/dev/{device_id}"
+        backend_cmi_http = HttpCmiBackend(session, api_base_url)
+        heater_controller = EkcoM3(
+            backend=backend_cmi_http, strict_refresh=True
+        )
 
     try:
         coordinator = KospelDataUpdateCoordinator(hass, entry, heater_controller)
@@ -108,6 +94,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_setup_services(hass)
     await async_setup_frontend(hass)
 
+    return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Migrate config entry from version 2 to 3."""
+    if entry.version >= 3:
+        return True
+
+    data = dict(entry.data)
+    if data.get(CONF_BACKEND_TYPE) == "yaml" or CONF_HEATER_IP not in data:
+        _LOGGER.error(
+            "YAML backend has been discontinued. Remove config entry %s and "
+            "connect via HTTP (or use tools/simulator for local development).",
+            entry.entry_id,
+        )
+        return False
+
+    data.pop(CONF_BACKEND_TYPE, None)
+    hass.config_entries.async_update_entry(entry, data=data, version=3)
     return True
 
 

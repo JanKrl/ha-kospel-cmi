@@ -1,8 +1,7 @@
 """Constants for the Kospel integration."""
 
 from datetime import timedelta
-from pathlib import Path
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 from homeassistant.helpers.entity import DeviceInfo
 
@@ -12,12 +11,11 @@ if TYPE_CHECKING:
 DOMAIN = "kospel"
 
 # Configuration keys
-CONF_BACKEND_TYPE = "backend_type"
 CONF_DEVICE_TYPE = "device_type"
 CONF_HEATER_IP = "heater_ip"
 CONF_DEVICE_ID = "device_id"
 CONF_SERIAL_NUMBER = "serial_number"
-CONF_SIMULATION_MODE = "simulation_mode"  # Deprecated; used for migration only
+CONF_BACKEND_TYPE = "backend_type"  # Deprecated; used for migration only
 
 # Device types
 DEVICE_TYPE_EKCO_M3 = "ekco_m3"
@@ -37,15 +35,6 @@ MODEL_NAME_TO_DEVICE_TYPE: dict[str, str] = {
 # Normalized format strips separators and uses lowercase hex.
 KOSPEL_MAC_PREFIXES = ("70b3d5249",)
 
-# Backend type values
-BACKEND_TYPE_HTTP = "http"
-BACKEND_TYPE_YAML = "yaml"
-
-# Relative paths for YAML state files inside the integration directory
-YAML_EKCOM3_STATE_FILE_RELATIVE = "data/state_ekcom3.yaml"
-YAML_PPE4_STATE_FILE_RELATIVE = "data/state_ppe4.yaml"
-YAML_STATE_FILE_RELATIVE = YAML_EKCOM3_STATE_FILE_RELATIVE
-
 # Update intervals
 SCAN_INTERVAL = timedelta(seconds=15)
 
@@ -57,18 +46,6 @@ CONF_REFRESH_DELAY_AFTER_SET = "refresh_delay_after_set"
 DEFAULT_REFRESH_DELAY_AFTER_SET = 1.0  # seconds
 REFRESH_DELAY_MIN = 0.5
 REFRESH_DELAY_MAX = 5.0
-
-
-def get_yaml_state_file_path(
-    integration_dir: Optional[Path] = None,
-    device_type: str = DEVICE_TYPE_EKCO_M3,
-) -> Path:
-    """Return the full path for the YAML backend state file for the given device type."""
-    if integration_dir is None:
-        integration_dir = Path(__file__).resolve().parent
-    if device_type == DEVICE_TYPE_PPE4:
-        return integration_dir / YAML_PPE4_STATE_FILE_RELATIVE
-    return integration_dir / YAML_EKCOM3_STATE_FILE_RELATIVE
 
 
 def make_unique_id(serial_number: str, device_id: int) -> str:

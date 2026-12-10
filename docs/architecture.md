@@ -17,8 +17,8 @@ graph TB
     end
 
     subgraph Library["kospel-cmi-lib (external)"]
-        EkcoM3[EkcoM3 device]
-        Backend[Http or YAML backend]
+        EkcoM3[EkcoM3 / Ppe4 controller]
+        Backend[HTTP backend]
         Registers[registers - decoders encoders enums utils]
     end
 

@@ -2,23 +2,22 @@
 
 This page is for users who want deeper control, better diagnostics, or development context.
 
-## Backend Modes
+## Connection & Local Simulator
 
-### HTTP backend (real heater)
+### HTTP connection (real heater)
 
-- Connects to a real Kospel module over LAN.
-- Uses heater IP and device ID selected in config flow.
-- Best choice for normal Home Assistant usage.
+- Connects to a real Kospel module over LAN (`C.MI` or built-in Wi-Fi `ModBus`).
+- Uses heater IP (and device ID for C.MI) selected in config flow.
 - Note: MAC-based auto-discovery is currently hidden/disabled in UI due to
   unresolved MAC-prefix mismatch observed on a real device. Network scan and
   manual entry are the supported setup paths until discovery matching is revised.
 
-### YAML backend (development mode)
+### Local HTTP simulator (development mode)
 
-- No heater required.
-- Stores register state in local file:
-  - `custom_components/kospel/data/state.yaml`
-- Intended for development/testing only.
+- No physical heater required.
+- Run `uv run python -m tools.simulator --device ekco_m3 --port 8080` (or `--device ppe4`),
+  then add the integration via **Manual entry** pointing to `127.0.0.1:8080`.
+- See [`tools/simulator/README.md`](../tools/simulator/README.md) for fault-injection and live register mutation endpoints.
 
 ## Entity Behavior Details
 

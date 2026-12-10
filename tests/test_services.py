@@ -32,6 +32,7 @@ class _FakeHomeAssistantError(Exception):
 sys.modules["homeassistant.exceptions"] = SimpleNamespace(
     HomeAssistantError=_FakeHomeAssistantError,
     ConfigEntryNotReady=Exception,
+    ConfigEntryError=Exception,
 )
 sys.modules["homeassistant.helpers"] = MagicMock()
 sys.modules["homeassistant.helpers.aiohttp_client"] = MagicMock()

@@ -32,7 +32,11 @@ for _mod in (
 
 sys.modules.setdefault(
     "homeassistant.exceptions",
-    SimpleNamespace(HomeAssistantError=Exception, ConfigEntryNotReady=Exception),
+    SimpleNamespace(
+        HomeAssistantError=Exception,
+        ConfigEntryNotReady=Exception,
+        ConfigEntryError=Exception,
+    ),
 )
 
 from custom_components.kospel.const import DOMAIN

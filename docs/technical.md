@@ -7,8 +7,9 @@ Technical documentation for the Kospel Heater Home Assistant integration.
 This project provides a Home Assistant integration for Kospel electric heaters. Heater communication (Transport, Data, Service layers) is provided by the external [kospel-cmi-lib](https://pypi.org/project/kospel-cmi-lib/) package. This repository contains only the Home Assistant integration layer.
 
 **Key Characteristics:**
-- Uses `kospel-cmi-lib` for heater API communication
-- Config flow choice: HTTP (real device) or YAML (file-based, for development)
+- Uses `kospel-cmi-lib` for heater HTTP API communication
+- Config flow choice: Network scan or Manual entry (C.MI or ModBus-over-HTTP)
+- Standalone local HTTP simulator (`tools/simulator/`) for heater-free development & fault injection
 - Entities: climate, number (room preset temperatures, **Configuration**), select (boiler max power, **Configuration**), sensors (including max power limit diagnostic), water heater
 - `uv` for dependency management, `pytest` for testing
 
@@ -29,7 +30,7 @@ The integration uses **kospel-cmi-lib** for heater communication. Imports use ab
 ```python
 # Correct: Absolute imports from kospel-cmi-lib (installed via manifest requirements)
 from kospel_cmi.controller.device import EkcoM3
-from kospel_cmi.kospel.backend import HttpRegisterBackend, YamlRegisterBackend
+from kospel_cmi.kospel.backend import HttpCmiBackend
 from kospel_cmi.registers.enums import HeaterMode
 
 # Device controller: backend only; strict_refresh ensures full register batch (see library)
@@ -53,7 +54,7 @@ custom_components/kospel/
 │   ├── logo.png         # Logo (light UI)
 │   ├── dark_icon.png    # Square icon (dark UI)
 │   └── dark_logo.png    # Logo (dark UI)
-├── config_flow.py      # Configuration UI (HTTP or YAML backend choice)
+├── config_flow.py      # Configuration UI (Network scan or Manual HTTP entry)
 ├── coordinator.py      # Data update coordinator
 ├── climate.py          # Climate entity
 ├── number.py           # Number entities (room preset temperatures)
@@ -64,10 +65,9 @@ custom_components/kospel/
 └── strings.json        # UI strings
 ```
 
-### Backend Types
+### Transport
 
-- **HTTP**: Connects to a real heater. Requires heater IP and device ID.
-- **YAML**: File-based backend for development. State stored at `custom_components/kospel/data/state.yaml`.
+- **HTTP**: Connects over local HTTP to a real heater (`HttpCmiBackend` / `HttpModbusBackend`) or to the local HTTP simulator (`tools/simulator/`). Requires heater host/IP (and device ID for C.MI).
 
 ## Testing
 
@@ -85,7 +85,7 @@ tests/
 ├── test_kospel_library_contract.py    # Library import contract verification
 └── integration/                       # Integration tests
     ├── test_api_communication.py      # HTTP backend communication
-    ├── test_mock_mode.py              # YAML backend mock mode
+    ├── test_simulator.py              # Local HTTP simulator end-to-end tests
     └── test_water_heater_registers.py # Water heater register-level tests
 ```
 

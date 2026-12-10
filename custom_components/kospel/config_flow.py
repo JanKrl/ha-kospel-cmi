@@ -14,17 +14,14 @@ from homeassistant import config_entries
 from homeassistant.components import network
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResult
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import (
-    BACKEND_TYPE_HTTP,
-    BACKEND_TYPE_YAML,
-    CONF_BACKEND_TYPE,
     CONF_DEVICE_ID,
     CONF_DEVICE_TYPE,
     CONF_HEATER_IP,
     CONF_REFRESH_DELAY_AFTER_SET,
     CONF_SERIAL_NUMBER,
-    CONF_SIMULATION_MODE,
     DEFAULT_REFRESH_DELAY_AFTER_SET,
     DEVICE_TYPE_EKCO_M3,
     DEVICE_TYPE_MODELS,
@@ -46,11 +43,6 @@ CMI_DEVICE_TYPES: dict[str, str] = {
 }
 
 MODBUS_DEVICE_TYPES: dict[str, str] = {
-    DEVICE_TYPE_PPE4: "PPE.4",
-}
-
-ALL_DEVICE_TYPES: dict[str, str] = {
-    DEVICE_TYPE_EKCO_M3: "EKCO.M3",
     DEVICE_TYPE_PPE4: "PPE.4",
 }
 
@@ -123,8 +115,8 @@ async def validate_http_input(
     heater_ip = data[CONF_HEATER_IP].strip()
     device_id = data[CONF_DEVICE_ID]
 
-    async with aiohttp.ClientSession() as session:
-        info = await probe_device(session, heater_ip)
+    session = async_get_clientsession(hass)
+    info = await probe_device(session, heater_ip)
     if info is None:
         raise CannotConnect()
     if device_id not in info.device_ids:
@@ -145,8 +137,8 @@ async def validate_modbus_input(
     """Validate ModBus HTTP backend input (heater IP)."""
     heater_ip = data[CONF_HEATER_IP].strip()
 
-    async with aiohttp.ClientSession() as session:
-        info = await probe_modbus_device(session, heater_ip)
+    session = async_get_clientsession(hass)
+    info = await probe_modbus_device(session, heater_ip)
     if info is None:
         raise CannotConnect()
 
@@ -224,7 +216,7 @@ async def _discover_by_network_scan(
 class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Kospel."""
 
-    VERSION = 2
+    VERSION = 3
 
     def __init__(self) -> None:
         """Initialize config flow."""
@@ -278,8 +270,8 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             len(_DHCP_CANDIDATE_HOSTS),
         )
 
-        async with aiohttp.ClientSession() as session:
-            info = await probe_device(session, host)
+        session = async_get_clientsession(self.hass)
+        info = await probe_device(session, host)
         if info is None or not info.device_ids:
             LOGGER.warning("DHCP candidate probe failed for host=%s", host)
             return self.async_abort(reason="cannot_connect")
@@ -297,7 +289,6 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             return self.async_create_entry(
                 title=f"Kospel Heater {heater_ip} (device {device_id})",
                 data={
-                    CONF_BACKEND_TYPE: BACKEND_TYPE_HTTP,
                     CONF_DEVICE_TYPE: device_type,
                     CONF_HEATER_IP: heater_ip,
                     CONF_DEVICE_ID: device_id,
@@ -321,7 +312,6 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                             {
                                 "network_scan": "Network scan",
                                 "manual": "Manual entry",
-                                "yaml": "YAML (for development only)",
                             }
                         )
                     }
@@ -329,38 +319,13 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             )
 
         mode = user_input["connection_mode"]
-        if mode == "yaml":
-            return await self.async_step_yaml()
         if mode == "manual":
             return await self.async_step_manual()
 
-        return await self._async_continue_http_method(mode)
-
-    async def async_step_yaml(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """Handle YAML development mode device type selection."""
-        if user_input is None:
-            return self._show_form_compat(
-                step_id="yaml",
-                data_schema=vol.Schema(
-                    {
-                        vol.Required(
-                            CONF_DEVICE_TYPE, default=DEVICE_TYPE_EKCO_M3
-                        ): vol.In(ALL_DEVICE_TYPES),
-                    }
-                ),
-            )
-
-        device_type = user_input[CONF_DEVICE_TYPE]
-        model_label = DEVICE_TYPE_MODELS.get(device_type, device_type)
-        return self.async_create_entry(
-            title=f"Kospel {model_label} (YAML / development)",
-            data={
-                CONF_BACKEND_TYPE: BACKEND_TYPE_YAML,
-                CONF_DEVICE_TYPE: device_type,
-            },
-        )
+        self._discover_task = None
+        self._discovery_method = mode
+        LOGGER.info("HTTP discovery method selected: %s", mode)
+        return await self.async_step_discover()
 
     async def async_step_manual(
         self, user_input: dict[str, Any] | None = None
@@ -386,54 +351,23 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             return await self.async_step_http_modbus()
         return await self.async_step_http_cmi()
 
-    async def _async_continue_http_method(self, method: str) -> FlowResult:
-        """Continue flow for selected HTTP method."""
-        if method in {"auto_discovery", "network_scan"}:
-            self._discover_task = None
-            self._discovery_method = method
-            LOGGER.info("HTTP discovery method selected: %s", method)
-            return await self.async_step_discover()
-        return await self.async_step_manual()
-
-    async def async_step_http_method(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """Handle HTTP connection method selection (legacy step)."""
-        if user_input is None:
-            return self._show_form_compat(
-                step_id="http_method",
-                data_schema=vol.Schema(
-                    {
-                        vol.Required("http_method", default="auto_discovery"): vol.In(
-                            {
-                                "auto_discovery": "Auto discovery",
-                                "network_scan": "Network scan",
-                                "manual": "Manual entry",
-                            }
-                        ),
-                    }
-                ),
-            )
-
-        return await self._async_continue_http_method(user_input["http_method"])
-
     async def _async_run_discovery(self) -> None:
         """Run discovery task and store results for discover_result step."""
         try:
             LOGGER.info("Starting discovery run via method=%s", self._discovery_method)
             all_devices: list[tuple[Any, int]] = []
 
-            async with aiohttp.ClientSession() as session:
-                if self._discovery_method == "network_scan":
-                    all_devices = await asyncio.wait_for(
-                        _discover_by_network_scan(self.hass, session),
-                        timeout=DISCOVERY_TIMEOUT_SECONDS,
-                    )
-                else:
-                    all_devices = await asyncio.wait_for(
-                        _discover_by_kospel_mac(session),
-                        timeout=DISCOVERY_TIMEOUT_SECONDS,
-                    )
+            session = async_get_clientsession(self.hass)
+            if self._discovery_method == "network_scan":
+                all_devices = await asyncio.wait_for(
+                    _discover_by_network_scan(self.hass, session),
+                    timeout=DISCOVERY_TIMEOUT_SECONDS,
+                )
+            else:
+                all_devices = await asyncio.wait_for(
+                    _discover_by_kospel_mac(session),
+                    timeout=DISCOVERY_TIMEOUT_SECONDS,
+                )
 
             self._discovered_devices = all_devices
         except asyncio.TimeoutError:
@@ -550,19 +484,12 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_create_entry(
             title=f"Kospel Heater {heater_ip} (device {device_id})",
             data={
-                CONF_BACKEND_TYPE: BACKEND_TYPE_HTTP,
                 CONF_DEVICE_TYPE: device_type,
                 CONF_HEATER_IP: heater_ip,
                 CONF_DEVICE_ID: device_id,
                 CONF_SERIAL_NUMBER: info.serial_number,
             },
         )
-
-    async def async_step_http(
-        self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
-        """Legacy alias for async_step_http_cmi."""
-        return await self.async_step_http_cmi(user_input)
 
     async def async_step_http_cmi(
         self, user_input: dict[str, Any] | None = None
@@ -697,7 +624,6 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         serial = info.get("serial_number")
 
         entry_data: dict[str, Any] = {
-            CONF_BACKEND_TYPE: BACKEND_TYPE_HTTP,
             CONF_DEVICE_TYPE: device_type,
             CONF_HEATER_IP: heater_ip,
             CONF_DEVICE_ID: device_id,
@@ -781,26 +707,6 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             title=title,
             data=entry_data,
         )
-
-    async def async_migrate_entry(
-        self, hass: HomeAssistant, entry: config_entries.ConfigEntry
-    ) -> bool:
-        """Migrate config entry from version 1 to 2."""
-        if entry.version >= 2:
-            return True
-
-        data = dict(entry.data)
-        if CONF_BACKEND_TYPE not in data:
-            data[CONF_BACKEND_TYPE] = (
-                BACKEND_TYPE_YAML
-                if data.get(CONF_SIMULATION_MODE, False)
-                else BACKEND_TYPE_HTTP
-            )
-            if CONF_SIMULATION_MODE in data:
-                del data[CONF_SIMULATION_MODE]
-
-        hass.config_entries.async_update_entry(entry, data=data, version=2)
-        return True
 
     @staticmethod
     @callback

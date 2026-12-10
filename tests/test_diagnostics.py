@@ -39,12 +39,12 @@ sys.modules.setdefault(
     SimpleNamespace(
         HomeAssistantError=Exception,
         ConfigEntryNotReady=type("ConfigEntryNotReady", (Exception,), {}),
+        ConfigEntryError=type("ConfigEntryError", (Exception,), {}),
     ),
 )
 
-from custom_components.kospel import async_setup_entry, async_unload_entry
+from custom_components.kospel import ConfigEntryError, async_setup_entry, async_unload_entry
 from custom_components.kospel.const import (
-    BACKEND_TYPE_HTTP,
     CONF_BACKEND_TYPE,
     CONF_DEVICE_ID,
     CONF_DEVICE_TYPE,
@@ -87,8 +87,7 @@ class _DummyDevice:
 def _make_entry(data: dict | None = None) -> MagicMock:
     entry = MagicMock()
     entry.entry_id = "test_entry_1"
-    entry.data = data or {
-        CONF_BACKEND_TYPE: BACKEND_TYPE_HTTP,
+    entry.data = data if data is not None else {
         CONF_DEVICE_TYPE: DEVICE_TYPE_EKCO_M3,
         CONF_HEATER_IP: "192.168.1.50",
         CONF_DEVICE_ID: 65,
@@ -222,3 +221,16 @@ async def test_setup_and_unload_entry_never_close_shared_session() -> None:
 
     get_session_mock.assert_called_once_with(hass)
     shared_session.close.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_setup_entry_rejects_legacy_yaml_entry() -> None:
+    """async_setup_entry raises ConfigEntryError for discontinued YAML entries."""
+    entry = _make_entry(
+        data={CONF_BACKEND_TYPE: "yaml", CONF_DEVICE_TYPE: DEVICE_TYPE_EKCO_M3}
+    )
+    hass = MagicMock()
+    hass.data = {}
+
+    with pytest.raises(ConfigEntryError):
+        await async_setup_entry(hass, entry)

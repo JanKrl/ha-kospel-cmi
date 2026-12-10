@@ -102,11 +102,11 @@ This integration is a **thin Home Assistant layer** on top of the external [kosp
 
 | File | Purpose |
 |------|---------|
-| `__init__.py` | Integration entry point. Sets up backend (HTTP or YAML), creates `EkcoM3` controller, initializes coordinator. |
+| `__init__.py` | Integration entry point. Sets up HTTP backend, creates `EkcoM3`/`Ppe4` controller, initializes coordinator. |
 | `manifest.json` | HA integration manifest. Declares domain `kospel`, requirements (`aiohttp`, `kospel-cmi-lib`), dependencies (`http`, `network`). |
 | `const.py` | Constants, configuration keys, helper functions (`get_device_info`, `get_device_identifier`, `get_refresh_delay_after_set`). |
 | `coordinator.py` | `KospelDataUpdateCoordinator` — polls heater via `EkcoM3.refresh()`, tracks communication failures with debounce threshold. |
-| `config_flow.py` | Config flow: network scan discovery, manual IP entry, YAML dev mode. Options flow for refresh delay. Includes V1→V2 migration. |
+| `config_flow.py` | Config flow: network scan discovery, manual IP entry (C.MI / ModBus). Options flow for refresh delay. Includes V2→V3 migration. |
 | `climate.py` | Main climate entity. HVAC modes: off/heat/auto. Presets: winter/summer/party/vacation. Target temp writable only in heat (manual) mode. |
 | `water_heater.py` | DHW/CWU entity. **Read-only for writes** — displays current/target water temperature and operation mode, but write actions are intentionally no-ops. |
 | `sensor.py` | Temperature sensors (CH, DHW, outside, setpoints), pressure, power (kW→W conversion), valve position, heating mode, max power limit. Contains deprecated `KospelHeatingStatusSensor` (to be removed in v1.0.0). |
@@ -116,7 +116,6 @@ This integration is a **thin Home Assistant layer** on top of the external [kosp
 | `strings.json` | English UI strings and entity names. |
 | `translations/pl.json` | Polish translations. |
 | `brand/` | Brand images (icon.png, logo.png, dark variants) for HA 2026.3+. |
-| `data/state.yaml` | YAML backend state file (development/testing only). |
 
 ### Tests (`tests/`)
 
@@ -131,7 +130,7 @@ This integration is a **thin Home Assistant layer** on top of the external [kosp
 | `test_water_heater_entity.py` | Water heater entity tests. |
 | `test_kospel_library_contract.py` | Verifies expected imports from kospel-cmi-lib work. |
 | `integration/test_api_communication.py` | HTTP backend integration tests. |
-| `integration/test_mock_mode.py` | YAML backend integration tests. |
+| `integration/test_simulator.py` | Local HTTP simulator end-to-end integration tests. |
 | `integration/test_water_heater_registers.py` | Water heater register-level tests. |
 
 ### Project Config
@@ -150,7 +149,7 @@ This integration is a **thin Home Assistant layer** on top of the external [kosp
 ```python
 # External library: absolute imports from kospel-cmi-lib
 from kospel_cmi.controller.device import EkcoM3
-from kospel_cmi.kospel.backend import HttpRegisterBackend, YamlRegisterBackend
+from kospel_cmi.kospel.backend import HttpCmiBackend, HttpModbusBackend
 from kospel_cmi.registers.enums import HeaterMode, HeatingStatus
 
 # Within integration: relative imports
@@ -228,24 +227,24 @@ async def async_set_something(self, value) -> None:
 
 ### Setup Paths
 1. **Network scan** (`network_scan`): Scans all IPv4 subnets from enabled adapters. Max 1024 hosts per subnet.
-2. **Manual entry** (`manual`): User provides heater IP + device ID (default 65).
-3. **YAML** (`yaml`): Development mode, no heater needed. State stored in `custom_components/kospel/data/state.yaml`.
+2. **Manual entry** (`manual`): User selects C.MI or ModBus and provides heater IP/host:port (+ device ID for C.MI, default 65).
 
 ### Disabled: DHCP Auto-Discovery
 MAC-based auto-discovery via DHCP is **implemented but intentionally hidden** from the UI. The expected Kospel OUI prefix (`70b3d5249`) did not match on a real device. Code is preserved for future re-enabling once OUI matching is verified.
 
 ### Config Entry Migration
-V1→V2 migration converts `simulation_mode` boolean to `backend_type` string (`"http"` or `"yaml"`).
+V2→V3 migration strips deprecated `backend_type` from HTTP entries and rejects discontinued YAML entries.
 
 ### Options Flow
 Single option: `refresh_delay_after_set` (0.5–5.0 seconds, default 1.0).
 
-## Backend Types
+## Local Development Simulator
 
-| Type | Class | Use Case |
-|------|-------|----------|
-| HTTP | `HttpRegisterBackend` | Real heater. Requires heater IP + device ID. API URL: `http://{ip}/api/dev/{id}` |
-| YAML | `YamlRegisterBackend` | Development. State file at `custom_components/kospel/data/state.yaml` |
+For heater-free local development and scenario testing, run `tools/simulator` (one device mode per process):
+- `uv run python -m tools.simulator --device ekco_m3 --host 0.0.0.0 --port 8080`
+- `uv run python -m tools.simulator --device ppe4 --host 0.0.0.0 --port 8081`
+- Exposes `/_sim/state`, `/_sim/registers`, `/_sim/fault`, and `/_sim/reset`.
+- `tests/frontend/docker-compose.yml` runs `kospel-sim` (`ekco_m3`) alongside Home Assistant automatically.
 
 ## Communication & Availability
 
@@ -297,7 +296,7 @@ For the full release workflow and commit conventions, see [CONTRIBUTING.md](CONT
 5. **Don't use `_attr_name` for entity naming** — use `_attr_translation_key` and `strings.json` for all user-facing names.
 6. **Don't use `CO`/`CWU` in new code identifiers** — use `CH`/`DHW` in English. The library API now uses English names (`ch_heating_status`, `dhw_heating_status`, `is_ch_heating_active`, `is_dhw_heating_active`).
 7. **Power values**: The library reports kW but HA expects W. Always multiply by 1000 when creating power sensors.
-8. **Config flow VERSION is 2** — any structural changes to config entry data require a new migration step.
+8. **Config flow VERSION is 3** — any structural changes to config entry data require a new migration step.
 9. **Entity unique_ids**: Changing a setting name in the controller or integration is a breaking change for existing Home Assistant installations because entities will get recreated with new `unique_id`s. When refactoring or renaming settings, you MUST use or add an optional `unique_id_suffix` override (or similar mechanism) in the entity setup to ensure that the entity's `unique_id` remains the same as it was historically. This preserves the existing HA entity registry entries.
 10. **Never set `"draft": true` or add `"lib"` back into `release-please-config.json`**: Release Please ignores draft releases and packages with `"skip-github-release": true` when determining the latest released baseline. Either setting causes it to fall back to `bootstrap-sha` and repeatedly open phantom major-version release PRs with historical commits.
 11. **Do not add `lib` back to `release-please-config.json`**: `lib/` publishes directly from `lib/pyproject.toml` version bumps via `check-lib-release` / `publish-lib` in `.github/workflows/release-please.yaml`.
@@ -316,7 +315,7 @@ For the full release workflow and commit conventions, see [CONTRIBUTING.md](CONT
 3. **Strict Task Separation (Monorepo)**: The `release-please` workflow relies on a clean separation between the library (`lib/`) and the HA integration (`custom_components/kospel/`). You MUST NEVER mix changes for both in a single PR, task, or commit. Always split tasks into two distinct phases/PRs if changes in both components are required.
 4. **Proactive Documentation Updates**: After making any functional changes, adding features, or modifying configuration options, you MUST automatically update the main `README.md` (and `lib/README.md` if the library changed) to accurately reflect the current state of the project. Do not wait for the user to ask you to update the documentation.
 5. **Self-Healing Local Validation**: Before proposing a PR or asking for commit approval, you MUST run tests (`uv run python -m pytest tests/ -v` and `uv run python -m pytest lib/tests/ -v`) and linting (`uv run ruff check . --fix`) locally. If they fail, fix the issues yourself. Do not rely on CI to catch basic errors.
-6. **Proactive YAML Mocking**: Whenever you add a new entity or feature, you MUST update `custom_components/kospel/data/state.yaml` with the corresponding mock data. This allows the user to immediately test UI changes in YAML development mode without connecting to a physical heater.
+6. **Proactive Simulator Fixtures**: Whenever you add a new entity or feature, update `tools/simulator/fixtures/state_ekcom3.yaml` or `state_ppe4.yaml` (and `reactions.py` if applicable) so the local HTTP simulator immediately supports testing UI changes without physical hardware.
 
 ## Ponytail (Lazy Senior Dev Mode)
 
