@@ -3,7 +3,15 @@
 import math
 from datetime import timedelta
 
-from kospel_cmi.controller.device import EkcoM3
+from kospel_cmi import CmiClient, EkcoM3, ModbusClient, Ppe4
+
+
+def test_kospel_library_public_exports() -> None:
+    """Top-level kospel_cmi exports expected controllers and HTTP clients."""
+    assert CmiClient is not None
+    assert ModbusClient is not None
+    assert EkcoM3 is not None
+    assert Ppe4 is not None
 
 
 def test_ekco_m3_required_registers_nonempty() -> None:

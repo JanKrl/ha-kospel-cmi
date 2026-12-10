@@ -142,7 +142,7 @@ def sample_registers_off_mode() -> Dict[str, str]:
 async def heater_controller(
     mock_session: AsyncMock, api_base_url: str
 ) -> EkcoM3:
-    """EkcoM3 instance fixture (HTTP backend)."""
+    """EkcoM3 instance fixture (CmiClient)."""
     backend = CmiClient(mock_session, api_base_url)
     return EkcoM3(backend=backend)
 
