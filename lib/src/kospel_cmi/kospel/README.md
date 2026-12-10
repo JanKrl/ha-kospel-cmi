@@ -81,8 +81,8 @@ async with aiohttp.ClientSession() as session:
 ## Implementation
 
 The HTTP API is implemented in:
-- `api.py` - Low-level HTTP functions (`read_register`, `read_registers`, `write_register`)
-- `backend.py` - `HttpRegisterBackend` class that implements the `RegisterBackend` protocol
+- `cmi.py` - `CmiClient` and `CmiClientProtocol` for C.MI hex-register HTTP communication
+- `modbus.py` - `ModbusClient` and `ModbusClientProtocol` for MODBUS-over-HTTP communication
 - `discovery.py` - Device probe and network discovery (`probe_device`, `discover_devices`)
 
 ## References

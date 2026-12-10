@@ -12,17 +12,8 @@ from .exceptions import (
     RegisterReadError,
     RegisterValueInvalidError,
 )
-from .kospel.backend import (
-    CmiBackend,
-    HttpCmiBackend,
-    HttpModbusBackend,
-    HttpRegisterBackend,
-    ModbusBackend,
-    RegisterBackend,
-    YamlCmiBackend,
-    YamlModbusBackend,
-    YamlRegisterBackend,
-)
+from .kospel.backend import HttpCmiBackend, HttpModbusBackend
+from .kospel.cmi import CmiClient, CmiClientProtocol
 from .kospel.discovery import (
     MODEL_ID_PPE4,
     MODEL_NAMES,
@@ -33,14 +24,15 @@ from .kospel.discovery import (
     probe_device,
     probe_modbus_device,
 )
+from .kospel.modbus import ModbusClient, ModbusClientProtocol
 
 __all__ = [
-    "CmiBackend",
+    "CmiClient",
+    "CmiClientProtocol",
     "DeviceDetail",
     "EkcoM3",
     "HttpCmiBackend",
     "HttpModbusBackend",
-    "HttpRegisterBackend",
     "IncompleteRegisterRefreshError",
     "KospelConnectionError",
     "KospelController",
@@ -49,16 +41,13 @@ __all__ = [
     "KospelWriteError",
     "MODEL_ID_PPE4",
     "MODEL_NAMES",
-    "ModbusBackend",
+    "ModbusClient",
+    "ModbusClientProtocol",
     "Ppe4",
-    "RegisterBackend",
     "RegisterMissingError",
     "RegisterReadError",
     "RegisterValueInvalidError",
     "WaterHeaterController",
-    "YamlCmiBackend",
-    "YamlModbusBackend",
-    "YamlRegisterBackend",
     "discover_devices",
     "probe_cmi_device",
     "probe_device",

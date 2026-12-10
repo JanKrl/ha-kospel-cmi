@@ -16,7 +16,7 @@ from typing import Optional, TypedDict
 import aiofiles
 import yaml
 
-from ..kospel.backend import RegisterBackend
+from ..kospel.cmi import CmiClientProtocol
 from ..registers.decoders import decode_scaled_x10, decode_scaled_x100
 from ..registers.utils import (
     get_bit,
@@ -106,7 +106,7 @@ def _interpret_register(register: str, hex_val: str) -> RegisterInterpretation:
 
 
 async def scan_register_range(
-    backend: RegisterBackend,
+    backend: CmiClientProtocol,
     start_register: str,
     count: int,
 ) -> RegisterScanResult:
@@ -114,7 +114,7 @@ async def scan_register_range(
     Scan a range of registers and apply interpretation parsers.
 
     Args:
-        backend: RegisterBackend (HttpRegisterBackend or YamlRegisterBackend).
+        backend: CmiClientProtocol instance.
         start_register: Starting register address (e.g. "0b00").
         count: Number of registers to read.
 

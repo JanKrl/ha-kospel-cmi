@@ -32,11 +32,8 @@ for recording sessions when changing settings via the manufacturer UI.
 ### CLI Usage
 
 ```bash
-# HTTP mode (requires heater on network)
+# Scan registers from heater over HTTP
 kospel-scan-live --url http://192.168.1.1/api/dev/65 0b00 256
-
-# YAML mode (offline, uses state file)
-kospel-scan-live --yaml /path/to/state.yaml 0b00 256
 
 # Append change events to file
 kospel-scan-live --url http://192.168.1.1/api/dev/65 -o live_session.yaml
@@ -46,8 +43,7 @@ kospel-scan-live --url http://... --interval 1
 ```
 
 **Options:**
-- `--url URL` - HTTP mode: base URL of the heater API
-- `--yaml PATH` - YAML mode: path to state file (relative paths resolved from CWD)
+- `--url URL` - Base URL of the heater API (required)
 - `-o FILE` / `--output FILE` - Append change events to file (relative paths from CWD)
 - `--interval SECS` - Poll interval in seconds (default: 2)
 - `--show-empty` - Include empty registers in initial state
@@ -83,11 +79,8 @@ human-readable or YAML format.
 ### CLI Usage
 
 ```bash
-# HTTP mode (requires heater on network)
+# Scan registers from heater over HTTP
 kospel-scan-registers --url http://192.168.1.1/api/dev/65 0b00 256
-
-# YAML mode (offline, uses state file)
-kospel-scan-registers --yaml /path/to/state.yaml 0b00 256
 
 # Write to file (YAML format for diffing)
 kospel-scan-registers --url http://192.168.1.1/api/dev/65 -o scan.yaml
@@ -97,8 +90,7 @@ kospel-scan-registers --url http://192.168.1.1/api/dev/65 --show-empty
 ```
 
 **Options:**
-- `--url URL` - HTTP mode: base URL of the heater API
-- `--yaml PATH` - YAML mode: path to state file (relative paths resolved from CWD)
+- `--url URL` - Base URL of the heater API (required)
 - `-o FILE` / `--output FILE` - Write results to file (relative paths from CWD)
 - `--show-empty` - Include registers with hex 0000 (default: hide them)
 - `START_REGISTER` - Starting address (default: 0b00)
@@ -109,13 +101,13 @@ kospel-scan-registers --url http://192.168.1.1/api/dev/65 --show-empty
 ```python
 import asyncio
 import aiohttp
-from kospel_cmi.kospel.backend import HttpRegisterBackend, YamlRegisterBackend
+from kospel_cmi import CmiClient
 from kospel_cmi.tools import scan_register_range, format_scan_result, serialize_scan_result
 
 async def main():
     async with aiohttp.ClientSession() as session:
-        backend = HttpRegisterBackend(session, "http://192.168.1.1/api/dev/65")
-        result = await scan_register_range(backend, "0b00", 16)
+        client = CmiClient(session, "http://192.168.1.1/api/dev/65")
+        result = await scan_register_range(client, "0b00", 16)
         print(format_scan_result(result))  # empty registers hidden by default
         yaml_str = serialize_scan_result(result)
 

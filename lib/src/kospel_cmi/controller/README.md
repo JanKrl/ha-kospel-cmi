@@ -6,12 +6,11 @@ All settings and sensors are explicit properties; writes happen immediately (no 
 ## Usage
 
 ```python
-from kospel_cmi.controller.device import EkcoM3
-from kospel_cmi.kospel.backend import HttpRegisterBackend, YamlRegisterBackend
+from kospel_cmi import CmiClient, EkcoM3
 
-# Create device with backend (optional strict_refresh=True for atomic snapshots)
-backend = HttpRegisterBackend(session, api_base_url)
-controller = EkcoM3(backend=backend)
+# Create device with HTTP client (optional strict_refresh=True for atomic snapshots)
+client = CmiClient(session, api_base_url)
+controller = EkcoM3(backend=client)
 
 # Refresh register data
 await controller.refresh()
