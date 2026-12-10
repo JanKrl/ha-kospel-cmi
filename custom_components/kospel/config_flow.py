@@ -322,7 +322,10 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         if mode == "manual":
             return await self.async_step_manual()
 
-        return await self._async_continue_http_method(mode)
+        self._discover_task = None
+        self._discovery_method = mode
+        LOGGER.info("HTTP discovery method selected: %s", mode)
+        return await self.async_step_discover()
 
     async def async_step_manual(
         self, user_input: dict[str, Any] | None = None
@@ -347,15 +350,6 @@ class KospelConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         if family == "modbus":
             return await self.async_step_http_modbus()
         return await self.async_step_http_cmi()
-
-    async def _async_continue_http_method(self, method: str) -> FlowResult:
-        """Continue flow for selected HTTP method."""
-        if method in {"auto_discovery", "network_scan"}:
-            self._discover_task = None
-            self._discovery_method = method
-            LOGGER.info("HTTP discovery method selected: %s", method)
-            return await self.async_step_discover()
-        return await self.async_step_manual()
 
     async def _async_run_discovery(self) -> None:
         """Run discovery task and store results for discover_result step."""

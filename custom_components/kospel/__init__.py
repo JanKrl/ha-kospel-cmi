@@ -103,7 +103,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         return True
 
     data = dict(entry.data)
-    if data.get(CONF_BACKEND_TYPE) == "yaml":
+    if data.get(CONF_BACKEND_TYPE) == "yaml" or CONF_HEATER_IP not in data:
         _LOGGER.error(
             "YAML backend has been discontinued. Remove config entry %s and "
             "connect via HTTP (or use tools/simulator for local development).",

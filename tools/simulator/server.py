@@ -324,7 +324,7 @@ def _mount_modbus_routes(app: web.Application, state: SimulatorState) -> None:
         except ValueError:
             return web.json_response({"ver": "1.0", "status": "ERR"}, status=400)
 
-        if count < 0 or count > 512:
+        if start < 0 or start > 0xFFFF or count < 0 or count > 512:
             return web.json_response({"ver": "1.0", "status": "ERR"}, status=400)
 
         drops = state.fault.drop_registers if state.fault.mode == "partial_read" else set()

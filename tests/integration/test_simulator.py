@@ -132,6 +132,14 @@ class TestEkcoM3Simulator:
             with pytest.raises(KospelConnectionError):
                 await controller.refresh()
 
+            # Offline fault (HTTP 503) -> KospelConnectionError
+            async with session.post(
+                f"{base}/_sim/fault", json={"mode": "offline"}
+            ) as resp:
+                assert resp.status == 200
+            with pytest.raises(KospelConnectionError):
+                await controller.refresh()
+
             # Write reject fault -> KospelWriteError
             async with session.post(
                 f"{base}/_sim/fault", json={"mode": "write_reject"}
@@ -186,3 +194,7 @@ class TestPpe4Simulator:
             assert controller.active_profile == 0
             assert controller.manual_temperature == 46.5
             assert controller.target_temperature == 46.5
+
+            # Out-of-bounds MODBUS start address returns HTTP 400
+            async with session.get(f"http://{host}/api/-1/2") as resp:
+                assert resp.status == 400

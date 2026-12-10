@@ -198,8 +198,8 @@ async def _ensure_kospel_http_entry(
     ) as resp:
         resp.raise_for_status()
         result = await resp.json()
-        if result.get("type") == "abort":
-            raise RuntimeError(f"Config flow aborted: {result}")
+        if result.get("type") != "create_entry":
+            raise RuntimeError(f"Config flow did not create entry: {result}")
 
 
 async def _ensure_kospel_dashboard(

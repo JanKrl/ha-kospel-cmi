@@ -116,10 +116,6 @@
         "description": "Skanowanie urządzeń Kospel. Może to potrwać do minuty.",
         "data": {
           "action": "Akcja"
-        },
-        "options": {
-          "option_retry": "Skanuj ponownie",
-          "option_manual": "Wprowadź ręcznie"
         }
       },
       "select_device": {
@@ -162,10 +158,7 @@
       }
     },
     "progress": {
-      "discover": {
-        "title": "Skanowanie sieci",
-        "description": "Wyszukiwanie urządzeń Kospel w sieci. Może to potrwać do minuty."
-      }
+      "discover": "Wyszukiwanie urządzeń Kospel w sieci. Może to potrwać do minuty."
     },
     "error": {
       "cannot_connect": "Nie udało się połączyć z grzejnikiem",
@@ -177,15 +170,15 @@
     "abort": {
       "already_configured": "Integracja jest już skonfigurowana",
       "not_kospel_device": "Wykryte urządzenie nie pasuje do sygnatury DHCP Kospel"
-    },
-    "options": {
-      "step": {
-        "init": {
-          "title": "Opcje integracji",
-          "description": "Grzejniki Kospel mogą potrzebować czasu na zapis zmian. Jeśli interfejs wraca do poprzedniej wartości po przełączeniu trybów, zwiększ to opóźnienie.",
-          "data": {
-            "refresh_delay_after_set": "Opóźnienie odświeżenia po zmianie (sekundy)"
-          }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opcje integracji",
+        "description": "Grzejniki Kospel mogą potrzebować czasu na zapis zmian. Jeśli interfejs wraca do poprzedniej wartości po przełączeniu trybów, zwiększ to opóźnienie.",
+        "data": {
+          "refresh_delay_after_set": "Opóźnienie odświeżenia po zmianie (sekundy)"
         }
       }
     }

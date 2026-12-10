@@ -781,3 +781,15 @@ class TestConfigEntryMigration:
 
         assert await async_migrate_entry(hass, entry) is False
         hass.config_entries.async_update_entry.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_rejects_v2_entry_missing_heater_ip_migration(self) -> None:
+        """Malformed V2 entry without heater_ip returns False during migration."""
+        hass = MagicMock()
+        entry = MagicMock()
+        entry.version = 2
+        entry.entry_id = "e-missing-ip"
+        entry.data = {CONF_DEVICE_TYPE: DEVICE_TYPE_EKCO_M3}
+
+        assert await async_migrate_entry(hass, entry) is False
+        hass.config_entries.async_update_entry.assert_not_called()
