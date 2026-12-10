@@ -148,8 +148,7 @@ This integration is a **thin Home Assistant layer** on top of the external [kosp
 
 ```python
 # External library: absolute imports from kospel-cmi-lib
-from kospel_cmi.controller.device import EkcoM3
-from kospel_cmi.kospel.backend import HttpCmiBackend, HttpModbusBackend
+from kospel_cmi import CmiClient, EkcoM3, ModbusClient
 from kospel_cmi.registers.enums import HeaterMode, HeatingStatus
 
 # Within integration: relative imports

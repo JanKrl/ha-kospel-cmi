@@ -4,10 +4,10 @@ import logging
 from typing import Any
 
 from kospel_cmi import (
+    CmiClient,
     EkcoM3,
-    HttpCmiBackend,
-    HttpModbusBackend,
     KospelController,
+    ModbusClient,
     Ppe4,
 )
 
@@ -69,16 +69,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     if device_type == DEVICE_TYPE_PPE4:
         api_base_url = f"http://{heater_ip}/api"
-        backend_modbus_http = HttpModbusBackend(session, api_base_url)
+        client_modbus = ModbusClient(session, api_base_url)
         heater_controller = Ppe4(
-            backend=backend_modbus_http, strict_refresh=True
+            backend=client_modbus, strict_refresh=True
         )
     else:
         device_id = entry.data[CONF_DEVICE_ID]
         api_base_url = f"http://{heater_ip}/api/dev/{device_id}"
-        backend_cmi_http = HttpCmiBackend(session, api_base_url)
+        client_cmi = CmiClient(session, api_base_url)
         heater_controller = EkcoM3(
-            backend=backend_cmi_http, strict_refresh=True
+            backend=client_cmi, strict_refresh=True
         )
 
     try:
