@@ -3,11 +3,11 @@ set -euo pipefail
 
 PR_NUMBER="${1:-}"
 if [ -z "$PR_NUMBER" ]; then
-  PR_NUMBER=$(gh pr list --head "release-please--branches--master" --state open --json number --jq '.[0].number // empty')
+  PR_NUMBER=$(gh pr list --state open --json number,headRefName --jq '[.[] | select(.headRefName | startswith("release/"))][0].number // empty')
 fi
 
 if [ -z "$PR_NUMBER" ]; then
-  echo "No open release-please PR found for branch 'release-please--branches--master'."
+  echo "No open release PR found (pass PR_NUMBER explicitly or use a 'release/*' branch)."
   exit 1
 fi
 
@@ -19,19 +19,13 @@ Branch: {{.headRefName}} -> {{.baseRefName}}
 Mergeable: {{.mergeable}} ({{.mergeStateStatus}})
 '
 
-HEAD_REF=$(gh pr view "$PR_NUMBER" --json headRefName --jq '.headRefName')
-if [[ "$HEAD_REF" != release-please--branches--* ]]; then
-  echo "WARNING: PR #${PR_NUMBER} head branch '${HEAD_REF}' is NOT a release-please branch!"
-  exit 1
-fi
-
 echo ""
 echo "=== Linked Issues in PR Body ==="
 BODY=$(gh pr view "$PR_NUMBER" --json body --jq '.body')
-if echo "$BODY" | grep -qE "Closes #[0-9]+"; then
-  echo "$BODY" | grep -E "^(### Issues Closed by this Release|Closes #[0-9]+)"
+if echo "$BODY" | grep -qE "(Closes|Fixes) #[0-9]+"; then
+  echo "$BODY" | grep -E "(Closes|Fixes) #[0-9]+"
 else
-  echo "(none — verify if any merged PRs had 'Relates to #...')"
+  echo "(none found in PR body)"
 fi
 
 echo ""
@@ -41,7 +35,6 @@ echo ""
 gh pr diff "$PR_NUMBER" | python3 -c '
 import sys
 targets = {
-    ".release-please-manifest.json",
     "custom_components/kospel/manifest.json",
     "pyproject.toml",
     "lib/pyproject.toml",
@@ -60,9 +53,9 @@ for line in sys.stdin:
 
 echo ""
 echo "=== Frontend Change Check ==="
-LAST_TAG=$(git describe --tags --abbrev=0 --match "v*" --exclude "*-*" 2>/dev/null || echo "")
+git fetch origin master --tags >/dev/null 2>&1 || true
+LAST_TAG=$(git describe --tags --abbrev=0 --match "v*" --exclude "*-*" origin/master 2>/dev/null || echo "")
 if [ -n "$LAST_TAG" ]; then
-  git fetch origin master --tags >/dev/null 2>&1 || true
   FRONTEND_CHANGES=$(git diff --name-only "${LAST_TAG}..origin/master" -- custom_components/kospel/frontend/ 2>/dev/null || true)
   if [ -n "$FRONTEND_CHANGES" ]; then
     echo "ACTION REQUIRED: Frontend files changed since ${LAST_TAG}:"

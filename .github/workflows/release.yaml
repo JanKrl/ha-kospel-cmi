@@ -1,0 +1,185 @@
+# ==============================================================================
+# Workflow: Release (HA Integration + Library)
+#
+# WHEN IT TRIGGERS: On push/merge to `master` (or manually via workflow_dispatch).
+#
+# WHAT IT DOES:
+#   - HA integration (`ha-kospel-cmi`): Watches `custom_components/kospel/manifest.json`
+#     version changes on `master`. When bumped, extracts release notes for that
+#     version from `CHANGELOG.md`, appends the sponsorship footer, and creates a
+#     GitHub Release (`v<version>`) for HACS.
+#   - Library (`kospel-cmi-lib`): Watches `lib/pyproject.toml` version changes on
+#     `master`. When bumped, builds and publishes `kospel-cmi-lib` to PyPI via OIDC
+#     and pushes tag `lib-v<version>`.
+# ==============================================================================
+name: Release
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+    inputs:
+      publish_ha:
+        description: "Publish GitHub Release for current manifest.json version"
+        required: false
+        type: boolean
+        default: false
+      publish_lib:
+        description: "Publish kospel-cmi-lib to PyPI and push tag"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  check-ha-release:
+    name: Check if ha-kospel-cmi was released
+    runs-on: ubuntu-latest
+    outputs:
+      ha_bumped: ${{ steps.check.outputs.ha_bumped }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: check
+        run: |
+          read_ver() {
+            python3 -c 'import json,sys; print(json.load(sys.stdin).get("version",""))'
+          }
+          OLD_VER=$(git show HEAD^:custom_components/kospel/manifest.json 2>/dev/null | read_ver || echo "")
+          NEW_VER=$(read_ver < custom_components/kospel/manifest.json)
+          echo "version=${NEW_VER}" >> "$GITHUB_OUTPUT"
+          if [ -n "$NEW_VER" ] && [ "$OLD_VER" != "$NEW_VER" ]; then
+            echo "manifest.json version changed: ${OLD_VER:-none} -> ${NEW_VER}"
+            echo "ha_bumped=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "manifest.json version unchanged (${NEW_VER:-unknown})"
+            echo "ha_bumped=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  publish-ha:
+    name: Publish ha-kospel-cmi GitHub Release
+    needs: [check-ha-release]
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish_ha) || (github.event_name == 'push' && needs.check-ha-release.outputs.ha_bumped == 'true') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Extract release notes and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.check-ha-release.outputs.version }}
+        run: |
+          TAG="v${VERSION}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release ${TAG} already exists; skipping."
+            exit 0
+          fi
+
+          python3 - "$VERSION" > /tmp/release_notes.md <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          version = sys.argv[1]
+          changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
+          pattern = re.compile(
+              rf"^##\s+\[?{re.escape(version)}(?:\]|\s|$)[^\n]*\n(.*?)(?=^##\s+|\Z)",
+              re.MULTILINE | re.DOTALL,
+          )
+          match = pattern.search(changelog)
+          body = match.group(1).strip() if match else ""
+          if not body:
+              sys.exit(0)
+
+          footer = (
+              "\n\n---\n"
+              "☕ **Enjoying this integration?**\n"
+              "I maintain this open-source integration in my private time. "
+              "If you'd like to say thanks with a coffee:\n\n"
+              "[![Buy me a coffee](https://img.shields.io/badge/Kup%20mi%20kaw%C4%99-buycoffee.to-ffdd00.svg?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://buycoffee.to/jankrl)\n\n"
+              "*GitHub issues can be created in either Polish or English.*"
+          )
+          print((body + footer).strip())
+          PY
+
+          if [ -s /tmp/release_notes.md ]; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes-file /tmp/release_notes.md
+          else
+            echo "::warning::No CHANGELOG.md section found for ${VERSION}; falling back to --generate-notes"
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+          fi
+
+  check-lib-release:
+    name: Check if kospel-cmi-lib was released
+    runs-on: ubuntu-latest
+    outputs:
+      lib_bumped: ${{ steps.check.outputs.lib_bumped }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: check
+        run: |
+          read_ver() {
+            python3 -c 'import tomllib, sys; print(tomllib.loads(sys.stdin.read())["project"]["version"])'
+          }
+          OLD_VER=$(git show HEAD^:lib/pyproject.toml 2>/dev/null | read_ver 2>/dev/null || echo "")
+          NEW_VER=$(read_ver < lib/pyproject.toml)
+          if [ -n "$NEW_VER" ] && [ "$OLD_VER" != "$NEW_VER" ]; then
+            echo "lib/pyproject.toml version changed: ${OLD_VER:-none} -> ${NEW_VER}"
+            echo "lib_bumped=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "lib/pyproject.toml version unchanged (${NEW_VER:-unknown})"
+            echo "lib_bumped=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  publish-lib:
+    name: Publish kospel-cmi-lib to PyPI
+    needs: [check-lib-release]
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish_lib) || (github.event_name == 'push' && needs.check-lib-release.outputs.lib_bumped == 'true') }}
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write  # Required for OIDC Trusted Publisher authentication
+      contents: write  # Required to push the git tag
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "latest"
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version-file: ".python-version"
+
+      - name: Build kospel-cmi-lib
+        run: uv build --package kospel-cmi-lib --out-dir dist/
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
+
+      - name: Create and push Git tag
+        run: |
+          VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("lib/pyproject.toml", "rb"))["project"]["version"])')
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --tags origin
+          if ! git rev-parse "lib-v$VERSION" >/dev/null 2>&1; then
+            git tag "lib-v$VERSION"
+            git push origin "lib-v$VERSION"
+          fi

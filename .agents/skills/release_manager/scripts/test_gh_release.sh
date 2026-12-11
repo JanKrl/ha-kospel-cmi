@@ -7,19 +7,23 @@ if [ -z "$TAG" ]; then
 fi
 
 if [ -z "$TAG" ]; then
-  echo "ERROR: Could not determine GitHub Release tag. Pass it explicitly (e.g. v1.7.0)."
+  echo "ERROR: Could not determine GitHub Release tag. Pass it explicitly (e.g. v1.8.0)."
   exit 1
 fi
 
 CONTAINER_NAME="ha-kospel-release-smoke"
+SIM_CONTAINER_NAME="kospel-release-smoke-sim"
+NETWORK_NAME="kospel-release-smoke-net"
 HOST_PORT="${HA_SMOKE_PORT:-18123}"
 IMAGE="${HA_SMOKE_IMAGE:-ghcr.io/home-assistant/home-assistant:stable}"
 TMP_DIR=$(mktemp -d /tmp/kospel-release-smoke.XXXXXX)
+REPO_ROOT=$(git rev-parse --show-toplevel)
 
 cleanup() {
-  echo "Cleaning up container '${CONTAINER_NAME}' and '${TMP_DIR}'..."
+  echo "Cleaning up containers '${CONTAINER_NAME}', '${SIM_CONTAINER_NAME}', network '${NETWORK_NAME}', and '${TMP_DIR}'..."
   docker exec "$CONTAINER_NAME" sh -c 'rm -rf /config/* /config/.[!.]* /config/..?*' >/dev/null 2>&1 || true
-  docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+  docker rm -f "$CONTAINER_NAME" "$SIM_CONTAINER_NAME" >/dev/null 2>&1 || true
+  docker network rm "$NETWORK_NAME" >/dev/null 2>&1 || true
   rm -rf "$TMP_DIR"
 }
 trap cleanup EXIT
@@ -63,11 +67,24 @@ logger:
     custom_components.kospel: debug
 YAML
 
-echo "=== 2. Starting clean Home Assistant container (${IMAGE}) on port ${HOST_PORT} ==="
-docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+echo "=== 2. Starting simulator and clean Home Assistant container (${IMAGE}) on port ${HOST_PORT} ==="
+docker rm -f "$CONTAINER_NAME" "$SIM_CONTAINER_NAME" >/dev/null 2>&1 || true
+docker network rm "$NETWORK_NAME" >/dev/null 2>&1 || true
+docker network create "$NETWORK_NAME" >/dev/null
+
+docker run -d \
+  --name "$SIM_CONTAINER_NAME" \
+  --network "$NETWORK_NAME" \
+  -w /workspace \
+  -v "${REPO_ROOT}:/workspace:ro" \
+  --entrypoint python3 \
+  "$IMAGE" \
+  -m tools.simulator --device ekco_m3 --host 0.0.0.0 --port 8080 >/dev/null
+
 docker run -d \
   --name "$CONTAINER_NAME" \
-  -p "${HOST_PORT}:8123" \
+  --network "$NETWORK_NAME" \
+  -p "127.0.0.1:${HOST_PORT}:8123" \
   -v "${TMP_DIR}/config:/config" \
   "$IMAGE" >/dev/null
 
@@ -89,12 +106,19 @@ if [ "$READY" != true ]; then
   exit 1
 fi
 
-echo "=== 3. Onboarding HA, installing Kospel YAML entry, and verifying states ==="
-python3 - "http://127.0.0.1:${HOST_PORT}" "${TMP_DIR}/config/custom_components/kospel/manifest.json" <<'PY'
+if [ "$(docker inspect -f '{{.State.Running}}' "$SIM_CONTAINER_NAME" 2>/dev/null || echo false)" != "true" ]; then
+  echo "ERROR: Simulator container is not running. Logs:"
+  docker logs "$SIM_CONTAINER_NAME" || true
+  exit 1
+fi
+
+echo "=== 3. Onboarding HA, installing Kospel HTTP entry, and verifying states ==="
+python3 - "http://127.0.0.1:${HOST_PORT}" "${TMP_DIR}/config/custom_components/kospel/manifest.json" "${SIM_CONTAINER_NAME}:8080" <<'PY'
 import json, sys, time, urllib.parse, urllib.request
 
 ha_url = sys.argv[1]
 manifest = json.load(open(sys.argv[2]))
+sim_host = sys.argv[3]
 print("Testing manifest:", manifest["version"], "requirements:", manifest["requirements"])
 
 def req(path, data=None, form=None, token=None):
@@ -131,11 +155,15 @@ req("/api/onboarding/core_config", data={}, token=token)
 req("/api/onboarding/analytics", data={}, token=token)
 req("/api/onboarding/integration", data={"client_id": client_id, "redirect_uri": f"{ha_url}/"}, token=token)
 
-# 2. Config flow for kospel (yaml -> ekco_m3). This triggers PyPI install of requirements.
+# 2. Config flow for kospel (manual -> cmi -> simulator). Triggers PyPI install of requirements.
 flow = req("/api/config/config_entries/flow", data={"handler": "kospel"}, token=token)
-step = req(f"/api/config/config_entries/flow/{flow['flow_id']}", data={"connection_mode": "yaml"}, token=token)
-if step.get("type") == "form":
-    step = req(f"/api/config/config_entries/flow/{flow['flow_id']}", data={"device_type": "ekco_m3"}, token=token)
+req(f"/api/config/config_entries/flow/{flow['flow_id']}", data={"connection_mode": "manual"}, token=token)
+req(f"/api/config/config_entries/flow/{flow['flow_id']}", data={"connection_family": "cmi"}, token=token)
+step = req(f"/api/config/config_entries/flow/{flow['flow_id']}", data={
+    "heater_ip": sim_host,
+    "device_id": 65,
+    "device_type": "ekco_m3",
+}, token=token)
 assert step.get("type") == "create_entry", f"Unexpected flow result: {step}"
 print("Config entry created:", step.get("title"))
 

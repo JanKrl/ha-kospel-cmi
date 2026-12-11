@@ -76,12 +76,10 @@ If you make changes to `lib/` (the library) and want to test them in a real Home
 
 ## Commit Messages — Conventional Commits (Required)
 
-This project uses [Conventional Commits](https://www.conventionalcommits.org/) to drive automated versioning via [release-please](https://github.com/googleapis/release-please).
+This project uses [Conventional Commits](https://www.conventionalcommits.org/) for clean history and changelogs.
 
 > [!IMPORTANT]
-> **The repository uses squash merges for regular PRs.** This means the **PR title** is the commit message that ends up on `master`. Individual commits on your feature branch don't matter — write the PR title carefully.
->
-> **Exception:** `release-please` PRs MUST be **merge committed** (Create a merge commit). Do not squash-merge release PRs, as this breaks the automated release tracking.
+> **The repository uses squash merges for all PRs.** This means the **PR title** is the commit message that ends up on `master`. Individual commits on your feature branch don't matter — write the PR title carefully.
 
 ### Format
 
@@ -89,34 +87,23 @@ This project uses [Conventional Commits](https://www.conventionalcommits.org/) t
 <type>(<optional-scope>): <short description>
 ```
 
-### Types and Their Effect on Versioning
+### Types
 
-| Type | Version bump | When to use |
-|------|-------------|-------------|
-| `fix` | patch | Bug fix |
-| `feat` | minor | New feature (backward-compatible) |
-| `BREAKING CHANGE` (in PR body) | major | Removes or changes existing behavior |
-| `chore` | none | Maintenance, tooling, dependencies |
-| `docs` | none | Documentation only |
-| `refactor` | none | Code restructure, no behavior change |
-| `test` | none | Adding or fixing tests |
-| `ci` | none | CI/CD changes |
-| `perf` | none | Performance improvement |
-| `style` | none | Formatting, whitespace |
+| Type | When to use |
+|------|-------------|
+| `fix` | Bug fix |
+| `feat` | New feature (backward-compatible) |
+| `BREAKING CHANGE` (in PR body) | Removes or changes existing behavior |
+| `chore` | Maintenance, tooling, dependencies, release bumps |
+| `docs` | Documentation only |
+| `refactor` | Code restructure, no behavior change |
+| `test` | Adding or fixing tests |
+| `ci` | CI/CD changes |
+| `perf` | Performance improvement |
+| `style` | Formatting, whitespace |
 
 > [!IMPORTANT]
-> **Breaking changes**: Add `BREAKING CHANGE: <description>` as a footer line in the **PR description body** (not in the title). GitHub includes the PR body in the squash commit message, so release-please will detect it.
->
-> Example PR description:
-> ```
-> This PR redesigns the HeaterController connection API.
->
-> BREAKING CHANGE: HeaterController.connect() is now an async context manager.
-> The old .start()/.stop() API is removed.
-> ```
-
-> [!WARNING]
-> **Avoid `fix(ci)` or `feat(ci)`:** Because `release-please` triggers on the `fix` and `feat` types, using them for CI changes will accidentally include internal workflows in the user-facing changelog. ALWAYS use the `ci:` or `chore:` type (e.g., `ci: update checkout step`) for pipeline updates so they are correctly ignored.
+> **Breaking changes**: Add `BREAKING CHANGE: <description>` as a footer line in the **PR description body** (not in the title), and document the breaking change in the affected package's `CHANGELOG.md` when releasing.
 
 
 ### Scopes (Recommended)
@@ -129,7 +116,7 @@ Using a scope in the PR title makes it immediately clear which package is affect
 | `ha` | Change in HA integration — affects `custom_components/kospel/` |
 | *(none)* | Root-level change (CI, docs, monorepo config) — no release |
 
-Scopes are **optional** for the automation (release-please uses file paths to detect which package a commit affects), but strongly recommended for human readability.
+Scopes are optional, but strongly recommended for human readability.
 
 ### PR Title Examples
 
@@ -178,7 +165,7 @@ chore/<short-description>       # e.g. chore/update-ci-uv-version
 4. Ensure all tests and lint pass locally before submitting.
 5. Keep PRs focused — one feature or fix per PR.
 6. **Write the PR title as a conventional commit message** — this becomes the commit on `master`.
-7. **Link related issues using `Relates to #<issue>`**. Do *not* use `Fixes #<issue>` or `Closes #<issue>`, as we want issues to remain open until the actual release is published. Our automated workflows will correctly assign the `Closes #<issue>` keyword to the `release-please` PR.
+7. **Link related issues**: Use `Relates to #<issue>` on intermediate PRs (if batching into a release) or `Closes #<issue>` / `Fixes #<issue>` when the change ships in a release PR.
 8. Update documentation if your change affects user-facing behavior or developer patterns.
 
 ---
@@ -187,34 +174,29 @@ chore/<short-description>       # e.g. chore/update-ci-uv-version
 
 ### How It Works
 
-Releases are handled by `.github/workflows/release-please.yaml` with separate flows for the two packages:
+Releases are handled by `.github/workflows/release.yaml` using explicit version bumps on `master` for both packages:
 
-1. **HA Integration (`ha-kospel-cmi`, managed by [release-please](https://github.com/googleapis/release-please))**:
-   - Merge PRs touching `custom_components/kospel/` to `master` with conventional commit titles.
-   - `release-please` opens/updates a **Release PR**, accumulating unreleased changes in `CHANGELOG.md` and `custom_components/kospel/manifest.json`.
-   - Merge the Release PR via `/merge` (which uses a **merge commit**) when ready to ship → publishes a GitHub Release (`v*` tag with the Buy Me a Coffee footer) and triggers HACS notifications.
+1. **HA Integration (`ha-kospel-cmi`)**:
+   - Merge feature/fix PRs touching `custom_components/kospel/` to `master` with conventional commit titles.
+   - When ready to release, open a release PR (`release/vX.Y.Z`) bumping `version` in `custom_components/kospel/manifest.json` + `pyproject.toml` and adding a `## [X.Y.Z]` section to `CHANGELOG.md`.
+   - Squash-merge the release PR to `master` → `publish-ha` extracts the `CHANGELOG.md` notes, appends the Buy Me a Coffee footer, and publishes GitHub Release `vX.Y.Z` → HACS notifies users.
 2. **Library (`kospel-cmi-lib`, `lib/`)**:
-   - `lib/` is **not** managed by `release-please` (so `lib-v*` releases don't interfere with HACS or `release-please` baselines).
-   - To release a new library version, bump `version` in `lib/pyproject.toml` and add an entry to `lib/CHANGELOG.md` inside your `(lib)` PR.
-   - Merging that PR to `master` automatically triggers `publish-lib`, which builds the package, publishes it to PyPI via OIDC, and pushes the `lib-v*` git tag.
+   - Bump `version` in `lib/pyproject.toml` and add an entry to `lib/CHANGELOG.md` inside your `(lib)` PR.
+   - Squash-merging that PR to `master` automatically triggers `publish-lib`, which builds the package, publishes it to PyPI via OIDC, and pushes the `lib-v*` git tag.
 
 ### Batching Multiple HA PRs into One Release
 
-You don't have to merge the `release-please` Release PR after every single HA PR. Let it accumulate:
-
-- Merge 5 PRs → Release PR shows all 5 changes with a single version bump
-- When you're happy with the batch, comment `/merge` on the Release PR
-- Everything ships in one version
+Merge any number of HA PRs to `master` first; then open a single `release/vX.Y.Z` PR summarizing all changes since the previous `v*` tag in `CHANGELOG.md` and bumping `manifest.json` + `pyproject.toml`.
 
 ### Monorepo Two-Step Release Protocol (When Library Changes)
 
 Because `ha-kospel-cmi` depends on `kospel-cmi-lib` from PyPI, changes spanning both packages **must be released in two consecutive steps**:
 
 1. **Step 1 — Library PR**: Bump `version` in `lib/pyproject.toml` and update `lib/CHANGELOG.md` in your `feat(lib): ...` / `fix(lib): ...` PR. Merge to `master` and wait for `publish-lib` to publish the new version to PyPI.
-2. **Step 2 — Integration PR**: Open a separate PR updating `custom_components/kospel/manifest.json` requirements to the newly published PyPI version, then merge it and release via `release-please`.
+2. **Step 2 — Integration PR**: Open a separate PR updating `custom_components/kospel/manifest.json` requirements to the newly published PyPI version, then merge it and cut the HA release PR.
 
 > [!WARNING]
-> CI runs `Validate Manifest Requirements` (`hassfest`), which strictly validates that the version specified in `manifest.json` exists on PyPI. Updating `manifest.json` before the library package is published on PyPI will break master CI.
+> CI runs `Hassfest Validation`, which strictly validates that the version specified in `manifest.json` exists on PyPI. Updating `manifest.json` before the library package is published on PyPI will break master CI.
 
 ---
 

@@ -23,8 +23,8 @@ on:
 jobs:
   pr-release:
     name: Create Pre-release for HACS
-    # Do not run for release-please PRs
-    if: ${{ !startsWith(github.event.pull_request.head.ref, 'release-please--branches--') }}
+    # Do not run for release PRs
+    if: ${{ !startsWith(github.event.pull_request.head.ref, 'release/') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

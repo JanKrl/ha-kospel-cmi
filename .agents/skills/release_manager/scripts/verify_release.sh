@@ -7,10 +7,18 @@ echo "=== Fetching origin master & tags ==="
 git fetch origin master --tags
 
 echo ""
-echo "=== Waiting for Release Please workflow on master ==="
-RUN_ID=$(gh run list --workflow release-please.yaml --branch master --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+echo "=== Waiting for Release workflow on master ==="
+HEAD_SHA=$(git rev-parse origin/master)
+RUN_ID=""
+for _ in $(seq 1 15); do
+  RUN_ID=$(gh run list --workflow release.yaml --commit "$HEAD_SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+  if [ -n "$RUN_ID" ]; then
+    break
+  fi
+  sleep 2
+done
 if [ -z "$RUN_ID" ]; then
-  echo "ERROR: No release-please.yaml workflow run found on master."
+  echo "ERROR: No release.yaml workflow run found for commit ${HEAD_SHA}."
   exit 1
 fi
 echo "Watching workflow run #${RUN_ID}..."
@@ -18,18 +26,19 @@ gh run watch "$RUN_ID" --exit-status
 
 echo ""
 echo "=== Reading versions from origin/master ==="
-MANIFEST_JSON=$(git show origin/master:.release-please-manifest.json)
+read_toml_ver() {
+  python3 -c 'import tomllib, sys; print(tomllib.loads(sys.stdin.read())["project"]["version"])'
+}
 HA_MANIFEST_JSON=$(git show origin/master:custom_components/kospel/manifest.json)
-
-HA_VER=$(echo "$MANIFEST_JSON" | python3 -c "import json,sys; print(json.load(sys.stdin)['.'])")
-LIB_VER=$(git show origin/master:lib/pyproject.toml | grep -oP '(?<=^version = ")[^"]+')
+HA_PYPROJECT_VER=$(git show origin/master:pyproject.toml | read_toml_ver)
+LIB_VER=$(git show origin/master:lib/pyproject.toml | read_toml_ver)
 HA_REQ_LIB=$(echo "$HA_MANIFEST_JSON" | python3 -c "import json,re,sys; reqs=json.load(sys.stdin).get('requirements',[]); m=[re.search(r'kospel-cmi-lib==([^\s]+)', r) for r in reqs]; print(next((x.group(1) for x in m if x), ''))")
-HA_JSON_VER=$(echo "$HA_MANIFEST_JSON" | python3 -c "import json,sys; print(json.load(sys.stdin)['version'])")
+HA_VER=$(echo "$HA_MANIFEST_JSON" | python3 -c "import json,sys; print(json.load(sys.stdin)['version'])")
 
-echo "Manifest versions -> HA: ${HA_VER} (manifest.json: ${HA_JSON_VER}), lib: ${LIB_VER}, HA requires lib==${HA_REQ_LIB}"
+echo "Versions -> HA: ${HA_VER} (pyproject.toml: ${HA_PYPROJECT_VER}), lib: ${LIB_VER}, HA requires lib==${HA_REQ_LIB}"
 
-if [ "$HA_VER" != "$HA_JSON_VER" ]; then
-  echo "ERROR: .release-please-manifest.json (${HA_VER}) != manifest.json (${HA_JSON_VER})"
+if [ "$HA_VER" != "$HA_PYPROJECT_VER" ]; then
+  echo "ERROR: pyproject.toml (${HA_PYPROJECT_VER}) != manifest.json (${HA_VER})"
   exit 1
 fi
 
@@ -40,7 +49,7 @@ if curl -sf "$PYPI_URL" >/dev/null; then
   echo "PyPI OK: ${PYPI_URL} (200)"
 else
   echo "ERROR: kospel-cmi-lib==${HA_REQ_LIB} is NOT available on PyPI (${PYPI_URL})!"
-  echo "Recovery: run 'gh workflow run release-please.yaml -f publish_lib=true' and re-run this check."
+  echo "Recovery: run 'gh workflow run release.yaml -f publish_lib=true' and re-run this check."
   exit 1
 fi
 
@@ -78,9 +87,9 @@ fi
 if [ -n "$PR_NUMBER" ]; then
   echo ""
   echo "=== Checking Linked Issues from PR #${PR_NUMBER} ==="
-  ISSUES=$(gh pr view "$PR_NUMBER" --json body --jq '.body' | grep -oP '(?<=Closes #)\d+' | sort -u || true)
+  ISSUES=$(gh pr view "$PR_NUMBER" --json body --jq '.body' | grep -oP '(?<=(Closes|Fixes) #)\d+' | sort -u || true)
   if [ -z "$ISSUES" ]; then
-    echo "(no 'Closes #' issues found in PR #${PR_NUMBER})"
+    echo "(no 'Closes #' / 'Fixes #' issues found in PR #${PR_NUMBER})"
   else
     for issue_num in $ISSUES; do
       STATE=$(gh issue view "$issue_num" --json state --jq '.state')
