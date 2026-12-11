@@ -1,6 +1,6 @@
 ---
 name: PR Reviewer
-description: Reviews pull requests or branch diffs specifically for the ha-kospel-cmi monorepo. Evaluates standard code quality, Home Assistant patterns, monorepo release-please boundaries, and opportunistic "low-hanging fruits" in touched modules, outputting a single message with 1–5 star severity ratings and clickable code links.
+description: Reviews pull requests or branch diffs specifically for the ha-kospel-cmi monorepo. Evaluates standard code quality, Home Assistant patterns, monorepo package boundaries, and opportunistic "low-hanging fruits" in touched modules, outputting a single message with 1–5 star severity ratings and clickable code links.
 ---
 
 # PR Reviewer Skill
@@ -11,13 +11,13 @@ When asked to review a Pull Request, branch diff, or staged/unstaged changes in 
 
 Evaluate the changes against both **general software engineering standards** and **repository-specific rules** (`.agents/AGENTS.md` and `CONTRIBUTING.md`):
 
-### A. Monorepo & Release-Please Compliance
+### A. Monorepo & Release Compliance
 - **Strict Package Separation**: Changes MUST NOT mix `lib/` (`kospel-cmi-lib`) and `custom_components/kospel/` (`ha-kospel-cmi`) in the same PR.
-- **Manifest Requirements**: `custom_components/kospel/manifest.json` must only reference versions of `kospel-cmi-lib` that are already published on PyPI (`hassfest` requirement).
+- **Manifest Requirements**: `custom_components/kospel/manifest.json` must only reference versions of `kospel-cmi-lib` that are already published on PyPI (`hassfest` requirement), and `manifest.json` `version` must match root `pyproject.toml` `version`.
 - **PR Metadata (if reviewing a GitHub PR)**:
-  - Title follows Conventional Commits (`feat(lib): ...`, `fix(ha): ...`, `ci: ...`, `chore: ...`; never `fix(ci)` or `feat(ci)`).
+  - Title follows Conventional Commits (`feat(lib): ...`, `fix(ha): ...`, `ci: ...`, `chore: ...`).
   - Body follows `.github/pull_request_template.md`.
-  - Issues are linked with `Relates to #123` (never `Fixes #123` or `Closes #123`).
+  - Intermediate PRs link issues with `Relates to #123` (or `Closes #123` when appropriate).
   - Breaking changes include a `BREAKING CHANGE: <description>` footer in the PR body and touch only one package.
 
 ### B. Home Assistant & Kospel Architecture Conventions

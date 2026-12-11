@@ -34,34 +34,28 @@ This repository is a **uv workspace monorepo** containing two packages:
 
 ### Commit Message Convention (Mandatory)
 
-This repo uses **squash merges** for regular PRs. The **PR title** becomes the commit on `master` — write it as a [Conventional Commit](https://www.conventionalcommits.org/):
+This repo uses **squash merges** for PRs. The **PR title** becomes the commit on `master` — write it as a [Conventional Commit](https://www.conventionalcommits.org/):
 
 ```
-feat(lib): add EkcoM4 device support       → lib change (bump version in lib/pyproject.toml to release to PyPI)
-fix(ha): debounce connectivity sensor      → HA patch release (managed by release-please)
-chore(ci): update uv version              → no release
-docs: update README                        → no release
+feat(lib): add EkcoM4 device support       → lib change (bump lib/pyproject.toml to release to PyPI)
+fix(ha): debounce connectivity sensor      → HA integration fix
+chore(ha): release v1.8.0                  → HA release PR (bump manifest.json + pyproject.toml + CHANGELOG.md)
+chore(ci): update uv version               → CI / tooling update
+docs: update README                        → documentation update
 ```
 
-`release-please` manages **only** the root HA integration (`ha-kospel-cmi`). It excludes `lib/` and reads file paths (not scopes) to decide what belongs in the HA release PR, though scopes (`lib`/`ha`) are strongly recommended for clarity. Individual branch commits do not matter — only the PR title.
-
-> **Exception:** `release-please` PRs MUST be **merge committed** (Create a merge commit). Do not squash-merge release PRs, as this breaks the automated release tracking.
+Scopes (`lib`/`ha`/`ci`) make history and changelogs clear. Individual branch commits do not matter — only the PR title.
 
 > [!IMPORTANT]
-> **Releasing `lib/` (`kospel-cmi-lib`)**: Because `lib/` is intentionally excluded from `release-please` (using `skip-github-release: true` in `release-please` causes phantom baseline resets), library versions are bumped **explicitly** in `lib/pyproject.toml` (and documented in `lib/CHANGELOG.md`) inside the library PR. Merging any commit to `master` that changes `version = "..."` in `lib/pyproject.toml` automatically triggers `.github/workflows/release-please.yaml` (`publish-lib`) to build, publish to PyPI, and push tag `lib-v<version>`.
+> **Explicit Version-Bump Releases**: Both packages release via explicit version bumps merged to `master` (`.github/workflows/release.yaml`):
+> - **`lib/` (`kospel-cmi-lib`)**: Bump `version` in `lib/pyproject.toml` and update `lib/CHANGELOG.md` → merge to `master` triggers `publish-lib` (PyPI via OIDC + `lib-v<version>` tag).
+> - **Root (`ha-kospel-cmi`)**: Bump `version` in both `custom_components/kospel/manifest.json` and `pyproject.toml`, and add a `## [<version>]` section in `CHANGELOG.md` → merge to `master` triggers `publish-ha` (GitHub Release `v<version>` with Buy Me a Coffee footer → HACS).
 
-> [!WARNING]
-> **Avoid `fix(ci)` or `feat(ci)`:** Because `release-please` triggers on the `fix` and `feat` types, using them for CI changes will accidentally include internal workflows in the user-facing changelog. ALWAYS use the `ci:` or `chore:` type (e.g., `ci: update checkout step`) for pipeline updates so they are correctly ignored.
-
-> [!CAUTION]
-> **Monorepo Breaking Changes**: If a PR contains a breaking change that only applies to one package (e.g., `lib/` or the root integration), DO NOT modify files in both packages in the same PR. `release-please` applies the `BREAKING CHANGE` footer to **all components** whose files were touched by the commit. Separate the changes into two distinct PRs to avoid accidentally bumping the major version of the unaffected package.
-
-**Breaking changes**: add `BREAKING CHANGE: <description>` as a footer in the PR description body.
+**Breaking changes**: add `BREAKING CHANGE: <description>` as a footer in the PR description body and document them in the package's `CHANGELOG.md`.
 
 ### Pull Request & Issue Workflow
 
-- In feature/fix PRs, use **`Relates to #123`** instead of `Fixes #123`. This prevents GitHub from closing the issue prematurely when the PR lands on `master`.
-- An automated workflow (`link-issues-to-release.yaml`) will collect these references and append `Closes #123` to the `release-please` PR, ensuring issues are closed exactly when the release is published.
+- Use **`Relates to #123`** on intermediate PRs (if batching multiple PRs into a future release) or **`Closes #123`** / **`Fixes #123`** in the release PR body when shipping.
 
 ## Architecture Overview
 
@@ -279,10 +273,10 @@ cd tests/frontend && npm install && npm test
 
 ## Release Process
 
-Releases are orchestrated via `.github/workflows/release-please.yaml` with two independent mechanisms:
+Releases are orchestrated via `.github/workflows/release.yaml` with two symmetric version-bump-on-merge pipelines:
 
 - **Library (`kospel-cmi-lib`, `lib-v*` tags)**: Triggered automatically whenever `version = "..."` in `lib/pyproject.toml` changes on `master` (bump `lib/pyproject.toml` and update `lib/CHANGELOG.md` in the library PR, squash-merge to `master` → PyPI publish via OIDC + `lib-v*` git tag created). Also supports manual fallback via `workflow_dispatch` (`publish_lib=true`).
-- **HA integration (`ha-kospel-cmi`, `v*` tags)**: Managed by [release-please](https://github.com/googleapis/release-please). Merge the release-please Release PR using `/merge` (which applies a **merge commit**) → published directly as GitHub Release → workflow automatically appends the sponsorship footer → HACS notifies users.
+- **HA integration (`ha-kospel-cmi`, `v*` tags)**: Triggered automatically whenever `"version"` in `custom_components/kospel/manifest.json` changes on `master` (open a release PR on branch `release/vX.Y.Z` bumping `manifest.json` + `pyproject.toml` and adding `## [X.Y.Z]` to `CHANGELOG.md`, squash-merge to `master` → `publish-ha` extracts the changelog section, appends the sponsorship footer, and creates GitHub Release `vX.Y.Z` → HACS notifies users). Also supports manual fallback via `workflow_dispatch` (`publish_ha=true`).
 
 For the full release workflow and commit conventions, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -297,13 +291,12 @@ For the full release workflow and commit conventions, see [CONTRIBUTING.md](CONT
 7. **Power values**: The library reports kW but HA expects W. Always multiply by 1000 when creating power sensors.
 8. **Config flow VERSION is 3** — any structural changes to config entry data require a new migration step.
 9. **Entity unique_ids**: Changing a setting name in the controller or integration is a breaking change for existing Home Assistant installations because entities will get recreated with new `unique_id`s. When refactoring or renaming settings, you MUST use or add an optional `unique_id_suffix` override (or similar mechanism) in the entity setup to ensure that the entity's `unique_id` remains the same as it was historically. This preserves the existing HA entity registry entries.
-10. **Never set `"draft": true` or add `"lib"` back into `release-please-config.json`**: Release Please ignores draft releases and packages with `"skip-github-release": true` when determining the latest released baseline. Either setting causes it to fall back to `bootstrap-sha` and repeatedly open phantom major-version release PRs with historical commits.
-11. **Do not add `lib` back to `release-please-config.json`**: `lib/` publishes directly from `lib/pyproject.toml` version bumps via `check-lib-release` / `publish-lib` in `.github/workflows/release-please.yaml`.
-12. **Monorepo Two-Phase Release Protocol**: When adding a feature touching both `lib/` and the HA integration, changes MUST be released in two phases:
-    - Phase 1: In the `lib/` PR, bump `version` in `lib/pyproject.toml` and update `lib/CHANGELOG.md` → merge PR to `master` → wait for `publish-lib` to publish to PyPI (`lib-v*`).
-    - Phase 2: Open HA PR updating `custom_components/kospel/manifest.json` requirements to the published PyPI version → merge integration PR → merge the resulting `release-please` PR via `/merge`.
-    *Never* point `manifest.json` on `master` to an unreleased PyPI package, as `Validate Manifest Requirements` (`hassfest`) checks against live PyPI.
-13. **Frontend Custom Card Registration, Cache-Busting & WebView Compatibility**:
+10. **Keep `manifest.json` and `pyproject.toml` versions in sync**: CI (`validate-versions`) checks that `custom_components/kospel/manifest.json` `version` matches root `pyproject.toml` `version`.
+11. **Monorepo Two-Phase Release Protocol**: When adding a feature touching both `lib/` and the HA integration, changes MUST be released in two phases:
+    - Phase 1: In the `lib/` PR, bump `version` in `lib/pyproject.toml` and update `lib/CHANGELOG.md` → squash-merge PR to `master` → wait for `publish-lib` to publish to PyPI (`lib-v*`).
+    - Phase 2: Open HA PR updating `custom_components/kospel/manifest.json` requirements to the published PyPI version → merge to `master` → release `ha-kospel-cmi` via a `release/vX.Y.Z` PR (bumping `manifest.json`, `pyproject.toml`, and `CHANGELOG.md`).
+    *Never* point `manifest.json` on `master` to an unreleased PyPI package, as `Hassfest` validates requirements against live PyPI.
+12. **Frontend Custom Card Registration, Cache-Busting & WebView Compatibility**:
     - **Use `lovelace.resources` in storage mode; do NOT call `add_extra_js_url()` alongside storage resources**: Register `/kospel_static` via `hass.http.async_register_static_paths` (`cache_headers=False`) in `async_setup`, and sync versioned URLs (`?v={version}`) into `ResourceStorageCollection` (`await resources.async_load()` then `resources.async_items()` — *not* `async_get_items`, which does not exist in HA Core). Only fall back to `add_extra_js_url()` when Lovelace is in YAML resource mode: in HA 2026.x, `extra_modules` in `index.html` can execute on mobile CPUs *before* `app.js` installs `CustomElementRegistryPolyfill` (replacing `window.customElements`), wiping out early `customElements.define()` calls while preventing ES module re-evaluation. Always wrap `customElements.define()` in `registerWhenHaReady()` as defense-in-depth.
     - **Avoid un-transpiled top-level `?.` optional chaining & `location-changed` hacks**: Older Android System WebViews throw a top-level `SyntaxError` on `?.`, and firing synthetic `location-changed` events fights HA's native `hui-card` `customElements.whenDefined()` upgrade lifecycle.
 
@@ -311,7 +304,7 @@ For the full release workflow and commit conventions, see [CONTRIBUTING.md](CONT
 
 1. **Commit and Push Approval**: NEVER push commits to an upstream remote branch (e.g. `origin`) without explicit prior approval from the user.
 2. **Force Pushing**: NEVER use force pushes (`--force` or `-f`) without explicit prior approval from the user. When asking for approval, you MUST provide a clear and detailed explanation of exactly why a force push is necessary (e.g., rewriting history, fixing a broken rebase) and what it will overwrite.
-3. **Strict Task Separation (Monorepo)**: The `release-please` workflow relies on a clean separation between the library (`lib/`) and the HA integration (`custom_components/kospel/`). You MUST NEVER mix changes for both in a single PR, task, or commit. Always split tasks into two distinct phases/PRs if changes in both components are required.
+3. **Strict Task Separation (Monorepo)**: Keep `lib/` (`kospel-cmi-lib`) and `custom_components/kospel/` (`ha-kospel-cmi`) changes in separate PRs so library releases can land on PyPI before the HA integration bumps its `manifest.json` requirement.
 4. **Proactive Documentation Updates**: After making any functional changes, adding features, or modifying configuration options, you MUST automatically update the main `README.md` (and `lib/README.md` if the library changed) to accurately reflect the current state of the project. Do not wait for the user to ask you to update the documentation.
 5. **Self-Healing Local Validation**: Before proposing a PR or asking for commit approval, you MUST run tests (`uv run python -m pytest tests/ -v` and `uv run python -m pytest lib/tests/ -v`) and linting (`uv run ruff check . --fix`) locally. If they fail, fix the issues yourself. Do not rely on CI to catch basic errors.
 6. **Proactive Simulator Fixtures**: Whenever you add a new entity or feature, update `tools/simulator/fixtures/state_ekcom3.yaml` or `state_ppe4.yaml` (and `reactions.py` if applicable) so the local HTTP simulator immediately supports testing UI changes without physical hardware.
