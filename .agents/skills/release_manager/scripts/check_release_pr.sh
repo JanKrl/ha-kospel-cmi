@@ -53,9 +53,9 @@ for line in sys.stdin:
 
 echo ""
 echo "=== Frontend Change Check ==="
-LAST_TAG=$(git describe --tags --abbrev=0 --match "v*" --exclude "*-*" 2>/dev/null || echo "")
+git fetch origin master --tags >/dev/null 2>&1 || true
+LAST_TAG=$(git describe --tags --abbrev=0 --match "v*" --exclude "*-*" origin/master 2>/dev/null || echo "")
 if [ -n "$LAST_TAG" ]; then
-  git fetch origin master --tags >/dev/null 2>&1 || true
   FRONTEND_CHANGES=$(git diff --name-only "${LAST_TAG}..origin/master" -- custom_components/kospel/frontend/ 2>/dev/null || true)
   if [ -n "$FRONTEND_CHANGES" ]; then
     echo "ACTION REQUIRED: Frontend files changed since ${LAST_TAG}:"

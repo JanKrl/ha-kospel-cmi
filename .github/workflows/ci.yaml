@@ -105,7 +105,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Check manifest.json and pyproject.toml version match
         run: |
-          PYPROJECT_VER=$(grep -oP '(?<=^version = ")[^"]+' pyproject.toml)
+          PYPROJECT_VER=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
           MANIFEST_VER=$(python3 -c 'import json; print(json.load(open("custom_components/kospel/manifest.json"))["version"])')
           if [ "$PYPROJECT_VER" != "$MANIFEST_VER" ]; then
             echo "::error::pyproject.toml version ($PYPROJECT_VER) != manifest.json version ($MANIFEST_VER)."

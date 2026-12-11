@@ -64,7 +64,7 @@ jobs:
   publish-ha:
     name: Publish ha-kospel-cmi GitHub Release
     needs: [check-ha-release]
-    if: ${{ github.event.inputs.publish_ha == 'true' || needs.check-ha-release.outputs.ha_bumped == 'true' }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish_ha) || (github.event_name == 'push' && needs.check-ha-release.outputs.ha_bumped == 'true') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -92,7 +92,7 @@ jobs:
           version = sys.argv[1]
           changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
           pattern = re.compile(
-              rf"^##\s+\[?{re.escape(version)}\]?[^\n]*\n(.*?)(?=^##\s+|\Z)",
+              rf"^##\s+\[?{re.escape(version)}(?:\]|\s|$)[^\n]*\n(.*?)(?=^##\s+|\Z)",
               re.MULTILINE | re.DOTALL,
           )
           match = pattern.search(changelog)
@@ -114,6 +114,7 @@ jobs:
           if [ -s /tmp/release_notes.md ]; then
             gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes-file /tmp/release_notes.md
           else
+            echo "::warning::No CHANGELOG.md section found for ${VERSION}; falling back to --generate-notes"
             gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
           fi
 
@@ -128,8 +129,11 @@ jobs:
           fetch-depth: 2
       - id: check
         run: |
-          OLD_VER=$(git show HEAD^:lib/pyproject.toml 2>/dev/null | grep -oP '(?<=^version = ")[^"]+' || echo "")
-          NEW_VER=$(grep -oP '(?<=^version = ")[^"]+' lib/pyproject.toml || echo "")
+          read_ver() {
+            python3 -c 'import tomllib, sys; print(tomllib.loads(sys.stdin.read())["project"]["version"])'
+          }
+          OLD_VER=$(git show HEAD^:lib/pyproject.toml 2>/dev/null | read_ver 2>/dev/null || echo "")
+          NEW_VER=$(read_ver < lib/pyproject.toml)
           if [ -n "$NEW_VER" ] && [ "$OLD_VER" != "$NEW_VER" ]; then
             echo "lib/pyproject.toml version changed: ${OLD_VER:-none} -> ${NEW_VER}"
             echo "lib_bumped=true" >> "$GITHUB_OUTPUT"
@@ -141,7 +145,7 @@ jobs:
   publish-lib:
     name: Publish kospel-cmi-lib to PyPI
     needs: [check-lib-release]
-    if: ${{ github.event.inputs.publish_lib == 'true' || needs.check-lib-release.outputs.lib_bumped == 'true' }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish_lib) || (github.event_name == 'push' && needs.check-lib-release.outputs.lib_bumped == 'true') }}
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -171,7 +175,7 @@ jobs:
 
       - name: Create and push Git tag
         run: |
-          VERSION=$(grep -oP '(?<=^version = ")[^"]+' lib/pyproject.toml)
+          VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("lib/pyproject.toml", "rb"))["project"]["version"])')
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch --tags origin

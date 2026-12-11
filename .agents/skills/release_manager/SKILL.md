@@ -80,7 +80,7 @@ gh workflow run release.yaml -f publish_ha=true   # or -f publish_lib=true
 
 ## Phase 5: Clean GitHub Release Smoke Test (HACS-Equivalent)
 
-Verify the published GitHub Release tarball in a **completely clean** Home Assistant container paired with `kospel-smoke-sim` (no `/kospel-cmi-lib` mount — installs `kospel-cmi-lib` live from PyPI just like HACS):
+Verify the published GitHub Release tarball in a **completely clean** Home Assistant container paired with `kospel-release-smoke-sim` (no `/kospel-cmi-lib` mount — installs `kospel-cmi-lib` live from PyPI just like HACS):
 
 ```bash
 .agents/skills/release_manager/scripts/test_gh_release.sh [vX.Y.Z]

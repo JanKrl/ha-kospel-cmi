@@ -84,7 +84,7 @@ docker run -d \
 docker run -d \
   --name "$CONTAINER_NAME" \
   --network "$NETWORK_NAME" \
-  -p "${HOST_PORT}:8123" \
+  -p "127.0.0.1:${HOST_PORT}:8123" \
   -v "${TMP_DIR}/config:/config" \
   "$IMAGE" >/dev/null
 
@@ -103,6 +103,12 @@ done
 if [ "$READY" != true ]; then
   echo "ERROR: Home Assistant did not initialize within 120s. Log tail:"
   tail -n 50 "${TMP_DIR}/config/home-assistant.log" 2>/dev/null || true
+  exit 1
+fi
+
+if [ "$(docker inspect -f '{{.State.Running}}' "$SIM_CONTAINER_NAME" 2>/dev/null || echo false)" != "true" ]; then
+  echo "ERROR: Simulator container is not running. Logs:"
+  docker logs "$SIM_CONTAINER_NAME" || true
   exit 1
 fi
 
