@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.8.0](https://github.com/JanKrl/ha-kospel-cmi/compare/v1.7.0...v1.8.0) (2026-12-11)
+
+
+### Features
+
+* **ha:** discontinue development-only YAML backend, add V2→V3 config entry migration for existing HTTP entries, use Home Assistant's shared `aiohttp` session in config flow discovery/probing, and add standalone local HTTP device simulator (`tools/simulator`) ([#172](https://github.com/JanKrl/ha-kospel-cmi/pull/172)) ([66e42f7](https://github.com/JanKrl/ha-kospel-cmi/commit/66e42f7))
+
+
+### Bug Fixes
+
+* **ha:** fix Polish options flow translations structure in `translations/pl.json` ([#172](https://github.com/JanKrl/ha-kospel-cmi/pull/172)) ([66e42f7](https://github.com/JanKrl/ha-kospel-cmi/commit/66e42f7))
+
+
+### Maintenance
+
+* **ha:** upgrade to `kospel-cmi-lib==3.0.0` (`CmiClient` / `ModbusClient`) ([#175](https://github.com/JanKrl/ha-kospel-cmi/pull/175)) ([6b473d6](https://github.com/JanKrl/ha-kospel-cmi/commit/6b473d6))
+
 ## [1.7.0](https://github.com/JanKrl/ha-kospel-cmi/compare/v1.6.0...v1.7.0) (2026-12-08)
 
 
